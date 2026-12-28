@@ -1,0 +1,71 @@
+/** Trvalé uložení hráčů a nastavení v telefonu. */
+import { MAX_PLAYERS } from './game/engine'
+
+export interface Player {
+  id: string
+  name: string
+  color: string
+  avatar: string
+}
+
+export interface SavedData {
+  players: Player[]
+  selectedIds: string[]
+  pauseSeconds: number
+}
+
+export const MIN_PAUSE = 5
+export const MAX_PAUSE = 30
+export const NAME_LENGTH = 14
+export const PLAYER_COLORS = ['#ff7a45', '#9b5cff', '#ff5fa2', '#12a8a0', '#5b7cfa', '#a8743a']
+export const AVATARS = ['🦊', '🐙', '🐸', '🦁', '🐼', '🦄', '🐵', '🐧', '🦖', '🐯', '🐨', '🦩']
+
+const KEY = 'propletenec'
+
+const isPlayer = (p: unknown): p is Player => {
+  const x = p as Player | null
+  return [x?.id, x?.name, x?.color, x?.avatar].every((v) => typeof v === 'string' && v !== '')
+}
+
+/** Poškozená nebo chybějící část se nahradí výchozí hodnotou, zbytek zůstane. */
+export function parse(raw: string | null): SavedData {
+  let saved: Partial<SavedData> = {}
+  try {
+    saved = JSON.parse(raw ?? '{}') ?? {}
+  } catch {
+    // Nečitelná data: začneme s prázdnými.
+  }
+  const players = Array.isArray(saved.players) ? saved.players.filter(isPlayer) : []
+  const ids = players.map((p) => p.id)
+  const selected = Array.isArray(saved.selectedIds) ? saved.selectedIds : []
+  const pause = Number(saved.pauseSeconds)
+  return {
+    players,
+    selectedIds: selected.filter((id) => ids.includes(id)).slice(0, MAX_PLAYERS),
+    pauseSeconds: pause ? Math.min(MAX_PAUSE, Math.max(MIN_PAUSE, pause)) : 10,
+  }
+}
+
+export const load = () => parse(localStorage.getItem(KEY))
+
+/** Vrací false, když telefon uložení odmítne. */
+export function save(data: SavedData): boolean {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(data))
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Nový hráč dostane barvu a avatar, které ještě nikdo nemá. */
+export function newPlayer(name: string, players: Player[]): Player {
+  const free = (options: string[], used: string[]) =>
+    options.find((o) => !used.includes(o)) ?? options[players.length % options.length]!
+  return {
+    id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`,
+    name,
+    color: free(PLAYER_COLORS, players.map((p) => p.color)),
+    avatar: free(AVATARS, players.map((p) => p.avatar)),
+  }
+}

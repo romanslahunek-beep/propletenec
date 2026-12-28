@@ -1,0 +1,117 @@
+import { useEffect, useRef, useState } from 'react'
+import { listenOnce, matchCommand, recognitionClass, type Command } from '../audio/commands'
+import { audioInfo, hasCzechSpeech, playClip, setAudioSession, stopVoice, unlock } from '../audio/voice'
+import { isStandalone } from '../device'
+import { allowSleep, keepAwake, wakeStatus } from '../wakeLock'
+
+const ROUNDS: [string, Command][] = [
+  ['Další', 'next'],
+  ['Zopakuj', 'repeat'],
+  ['Pauza', 'pause'],
+  ['Pokračuj', 'resume'],
+  ['Spadl jsem', 'fell'],
+]
+
+export function Diagnostics({ onBack }: { onBack(): void }) {
+  const [prompt, setPrompt] = useState<string | null>(null)
+  const [log, setLog] = useState<string[]>([])
+  const [awakeSince, setAwakeSince] = useState<number | null>(null)
+  const [copied, setCopied] = useState<string | null>(null)
+  const [, refresh] = useState(0)
+  const alive = useRef(true)
+
+  useEffect(() => {
+    alive.current = true
+    const timer = setInterval(() => refresh((n) => n + 1), 1000)
+    return () => {
+      alive.current = false
+      clearInterval(timer)
+      stopVoice()
+      allowSleep()
+    }
+  }, [])
+
+  /** Napodobí hru: nahrávka, pak poslech, a tak dokola. Právě tohle se na iPhonu umí zaseknout. */
+  const testCommands = async () => {
+    unlock()
+    setLog([])
+    const lines: string[] = []
+    let hits = 0
+    for (const [word, command] of ROUNDS) {
+      setPrompt('Poslouchej…')
+      setAudioSession('playback')
+      const played = await playClip('listen')
+      if (!alive.current) return
+      setPrompt(`Řekni: „${word}“`)
+      setAudioSession('play-and-record')
+      const heard = await listenOnce()
+      if (!alive.current) return setAudioSession('playback')
+      const ok = matchCommand(heard.text) === command
+      if (ok) hits++
+      lines.push(`${ok ? '✓' : '✗'} ${word}: ${heard.problem ?? `„${heard.text}“`}${played ? '' : ' (nahrávka nezazněla)'}`)
+      setLog([...lines])
+    }
+    setAudioSession('playback')
+    const after = await playClip('test')
+    setLog([...lines, `Rozpoznáno ${hits} z ${ROUNDS.length}`, `Zvuk po mikrofonu: ${after ? 'hraje' : 'nehraje'}`])
+    setPrompt(null)
+  }
+
+  const audio = audioInfo()
+  const facts = [
+    `Spuštěno z plochy: ${isStandalone() ? 'ano' : 'ne'}`,
+    `Nahrávky: ${audio.clips}`,
+    `Zvukový výstup: ${audio.context}`,
+    `Přehrání v tichém režimu: ${audio.session ? 'telefon umí' : 'telefon neumí'}`,
+    `Český hlas na jména: ${hasCzechSpeech() ? 'ano' : 'nenalezen'}`,
+    `Ochrana displeje: ${wakeStatus}${awakeSince ? ` (${Math.floor((Date.now() - awakeSince) / 1000)} s)` : ''}`,
+    `Povely hlasem: ${recognitionClass() ? 'telefon nabízí' : 'telefon neumí'}`,
+    `Verze: ${__BUILD__}`,
+  ]
+
+  const copy = async () => {
+    const text = [...facts, navigator.userAgent, ...log].join('\n')
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied('Zkopírováno')
+    } catch {
+      setCopied('Nejde kopírovat, pošli snímek obrazovky')
+    }
+  }
+
+  return (
+    <div className="page">
+      <main className="scroll">
+        <button className="link back" onClick={onBack}>Zpět</button>
+        <h1>Kontrola telefonu</h1>
+        <ul className="facts">{facts.map((f) => <li key={f}>{f}</li>)}</ul>
+
+        <section>
+          <h2>Displej</h2>
+          <p className="hint">Zapni a nech telefon ležet déle, než za jak dlouho běžně zhasne.</p>
+          <button className="secondary" onClick={() => {
+            if (awakeSince) allowSleep()
+            else keepAwake()
+            setAwakeSince(awakeSince ? null : Date.now())
+          }}>
+            {awakeSince ? 'Vypnout test displeje' : 'Test displeje'}
+          </button>
+        </section>
+
+        <section>
+          <h2>Povely hlasem</h2>
+          <p className="hint">
+            Pětkrát zazní „Teď mluv“ a ty řekneš slovo z displeje. Telefon se zeptá na mikrofon a zvuk může zpracovat Apple na svých serverech.
+          </p>
+          <button className="secondary" disabled={prompt !== null} onClick={testCommands}>
+            {prompt ?? 'Spustit test povelů'}
+          </button>
+          {log.length > 0 && <ul className="facts">{log.map((l) => <li key={l}>{l}</li>)}</ul>}
+        </section>
+      </main>
+      <footer className="dock">
+        <button className="primary" onClick={copy}>{copied ?? 'Zkopírovat výsledky'}</button>
+      </footer>
+    </div>
+  )
+}
