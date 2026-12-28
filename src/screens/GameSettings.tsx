@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import type { Special } from '../game/engine'
 import tasks from '../game/tasks.json'
-import { LOWEST_PAUSE, MAX_WINS, MIN_WINS, TASK_LENGTH, type Frequency, type SavedData } from '../storage'
+import { MIN_PAUSE, MAX_WINS, MIN_WINS, TASK_LENGTH, type Frequency, type SavedData } from '../storage'
 import { BackButton } from './BackButton'
 import { Switch } from './Switch'
 
@@ -54,7 +54,7 @@ export function GameSettings({ data, onChange, onBack }: Props) {
           {speedUp && (
             <label className="range">
               <span>Nejkratší pauza <output>{Math.min(data.minPauseSeconds, data.pauseSeconds)} s</output></span>
-              <input type="range" min={LOWEST_PAUSE} max={data.pauseSeconds} value={Math.min(data.minPauseSeconds, data.pauseSeconds)} onChange={(e) => onChange({ minPauseSeconds: Number(e.target.value) })} />
+              <input type="range" min={MIN_PAUSE} max={data.pauseSeconds} value={Math.min(data.minPauseSeconds, data.pauseSeconds)} onChange={(e) => onChange({ minPauseSeconds: Number(e.target.value) })} />
             </label>
           )}
           <Switch

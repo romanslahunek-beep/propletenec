@@ -36,9 +36,8 @@ export interface SavedData {
   records: SoloRecord[]
 }
 
-export const MIN_PAUSE = 5
+export const MIN_PAUSE = 2
 export const MAX_PAUSE = 30
-export const LOWEST_PAUSE = 3
 export const MIN_WINS = 2
 export const MAX_WINS = 10
 export const NAME_LENGTH = 14
@@ -88,7 +87,7 @@ export function parse(raw: string | null): SavedData {
     customTasks: list(saved.customTasks).filter((t): t is string => typeof t === 'string' && t !== ''),
     quips: saved.quips === true,
     speedUp: saved.speedUp === true,
-    minPauseSeconds: range(saved.minPauseSeconds, LOWEST_PAUSE, MAX_PAUSE, 4),
+    minPauseSeconds: range(saved.minPauseSeconds, MIN_PAUSE, MAX_PAUSE, 4),
     kids: saved.kids === true,
     soloChallenge: saved.soloChallenge === true,
     tournament: saved.tournament === true,

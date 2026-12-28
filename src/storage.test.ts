@@ -44,3 +44,8 @@ it('noví hráči mají různé barvy i avatary', () => {
   expect(new Set(players.map((p) => p.color)).size).toBe(6)
   expect(new Set(players.map((p) => p.avatar)).size).toBe(6)
 })
+
+it('pauza jde nastavit od 2 do 30 sekund', () => {
+  const pause = (pauseSeconds: number) => parse(JSON.stringify({ pauseSeconds })).pauseSeconds
+  expect([1, 2, 3, 30, 31].map(pause)).toEqual([2, 2, 3, 30, 30])
+})
