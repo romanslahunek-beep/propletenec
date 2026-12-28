@@ -44,6 +44,18 @@ export function Home({ data, saved, clipsReady, onRetrySounds, onChange, onEdit,
           <h1>Propletenec</h1>
         </header>
 
+        {!data.helpSeen && (
+          <section className="intro">
+            <h2>Jak se hraje</h2>
+            <ol>
+              <li>Přidej hráče a ťukni na Start.</li>
+              <li>Polož telefon k podložce, ať je vidět a slyšet. Tahy losuje a hlásí sám.</li>
+              <li>Kdo spadne, vypadává. Ťukněte na „Hráč spadl“. Poslední na podložce vyhrává.</li>
+            </ol>
+            <button onClick={() => onChange({ helpSeen: true })}>Rozumím</button>
+          </section>
+        )}
+
         <section>
           <h2>Kdo dnes hraje?</h2>
           {players.length > 0 && (

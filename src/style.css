@@ -69,6 +69,34 @@ ol {
   list-style: none;
 }
 
+.intro {
+  padding: 18px 20px;
+  border-radius: 22px;
+  background: var(--card);
+}
+
+.intro ol {
+  padding-left: 24px;
+  list-style: decimal;
+  line-height: 1.4;
+}
+
+.intro li + li {
+  margin-top: 8px;
+}
+
+.intro li::marker {
+  font-weight: 900;
+}
+
+.intro button {
+  margin-top: 10px;
+  padding: 0;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
 /* Stránky s obsahem a tlačítkem dole */
 
 .page {
@@ -368,22 +396,23 @@ input[type='range'] {
 .game {
   --fg: #ffffff;
   --veil: rgb(0 0 0 / 0.24);
+  --move: #1b1435;
   height: 100%;
   display: grid;
   grid-template-rows: 1fr auto auto;
   gap: 12px;
   padding: calc(var(--top) + 10px) calc(var(--right) + 14px) calc(var(--bottom) + 10px) calc(var(--left) + 14px);
   color: var(--fg);
-  background: #1b1435;
+  background: var(--move);
 }
 
-.game.red { background: #d3141f; }
-.game.blue { background: #1457e6; }
-.game.green { background: #007a36; }
+.game.red { --move: #d3141f; }
+.game.blue { --move: #1457e6; }
+.game.green { --move: #007a36; }
 .game.yellow {
   --fg: #1b1435;
   --veil: rgb(27 20 53 / 0.14);
-  background: #ffc900;
+  --move: #ffc900;
 }
 
 .turn {
@@ -405,12 +434,12 @@ input[type='range'] {
 }
 
 .shape {
-  height: 20cqh;
+  height: 0.8em;
   fill: var(--fg);
 }
 
 .limb {
-  font-size: min(21cqh, 27cqw);
+  font-size: min(20cqh, 27cqw);
   text-transform: uppercase;
 }
 
@@ -419,8 +448,15 @@ input[type='range'] {
 }
 
 .color {
-  font-size: min(13cqh, 20cqw);
+  font-size: min(16cqh, 17cqw);
   text-transform: uppercase;
+}
+
+.color span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25em;
 }
 
 .status {
@@ -489,6 +525,15 @@ input[type='range'] {
   grid-column: 1 / -1;
 }
 
+/* Obrácené barvy a velká plocha, ať se dá trefit z podložky. */
+.controls .fell {
+  min-height: 124px;
+  font-size: 38px;
+  font-weight: 900;
+  color: var(--move);
+  background: var(--fg);
+}
+
 .awake-video {
   position: fixed;
   width: 1px;
@@ -518,10 +563,18 @@ input[type='range'] {
   }
 
   .who { font-size: min(20cqh, calc(130cqw / (var(--chars) + 2))); }
-  .shape { height: 16cqh; }
   .limb { font-size: min(25cqh, 13cqw); }
   .limb span { display: inline; }
-  .color { font-size: min(22cqh, 12cqw); }
+  .color {
+    display: flex;
+    gap: 0.25em;
+    font-size: min(22cqh, 11cqw);
+  }
+
+  .controls .fell {
+    min-height: 116px;
+    font-size: 32px;
+  }
 
   .results .scroll {
     gap: 12px;

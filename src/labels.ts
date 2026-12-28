@@ -6,9 +6,10 @@ export const LIMB_TEXT: Record<Limb, [string, string]> = {
   lf: ['levá', 'noha'],
   rf: ['pravá', 'noha'],
 }
+/** Čte se s předložkou: „na červenou“. */
 export const COLOR_TEXT: Record<Color, string> = {
-  red: 'červená',
-  blue: 'modrá',
-  yellow: 'žlutá',
-  green: 'zelená',
+  red: 'červenou',
+  blue: 'modrou',
+  yellow: 'žlutou',
+  green: 'zelenou',
 }

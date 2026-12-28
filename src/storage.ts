@@ -12,6 +12,7 @@ export interface SavedData {
   players: Player[]
   selectedIds: string[]
   pauseSeconds: number
+  helpSeen: boolean
 }
 
 export const MIN_PAUSE = 5
@@ -43,6 +44,7 @@ export function parse(raw: string | null): SavedData {
     players,
     selectedIds: selected.filter((id) => ids.includes(id)).slice(0, MAX_PLAYERS),
     pauseSeconds: pause ? Math.min(MAX_PAUSE, Math.max(MIN_PAUSE, pause)) : 10,
+    helpSeen: saved.helpSeen === true,
   }
 }
 

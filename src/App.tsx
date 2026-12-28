@@ -47,6 +47,7 @@ export function App() {
   const startGame = () => {
     unlock()
     keepAwake()
+    if (!data.helpSeen) update({ helpSeen: true })
     const players = data.selectedIds.map((id) => data.players.find((p) => p.id === id)!)
     runner.current?.dispose()
     const r = new GameRunner(

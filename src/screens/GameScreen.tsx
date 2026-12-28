@@ -58,11 +58,12 @@ export function GameScreen({ state, players, runner, pauseMs, onQuit }: Props) {
             <p className="who" style={{ '--chars': Math.max(6, player.name.length) } as React.CSSProperties}>
               {player.avatar} {player.name}
             </p>
-            <Shape color={current.move.color} />
             <p className="limb">
               <span>{LIMB_TEXT[current.move.limb][0]}</span> <span>{LIMB_TEXT[current.move.limb][1]}</span>
             </p>
-            <p className="color">{COLOR_TEXT[current.move.color]}</p>
+            <p className="color">
+              <span>na <Shape color={current.move.color} /></span> <span>{COLOR_TEXT[current.move.color]}</span>
+            </p>
           </>
         ) : (
           <p className="limb">Hra začíná</p>
@@ -91,9 +92,13 @@ export function GameScreen({ state, players, runner, pauseMs, onQuit }: Props) {
           <button className="wide" onClick={() => runner.pause()}>Pauza</button>
         )}
         <button onClick={tap(() => runner.next())}>Další tah</button>
-        <button onClick={tap(() => runner.repeat())}>Zopakovat</button>
-        {paused && <button onClick={onQuit}>Ukončit hru</button>}
-        <button className={paused ? '' : 'wide'} disabled={!current} onClick={tap(() => runner.chooseFallen())}>Hráč spadl</button>
+        {/* V pauze by Zopakovat dělalo totéž co Pokračovat. */}
+        {paused ? (
+          <button onClick={onQuit}>Ukončit hru</button>
+        ) : (
+          <button onClick={tap(() => runner.repeat())}>Zopakovat</button>
+        )}
+        <button className="wide fell" disabled={!current} onClick={tap(() => runner.chooseFallen())}>Hráč spadl</button>
       </div>
     </div>
   )
