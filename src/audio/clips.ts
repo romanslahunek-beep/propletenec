@@ -14,6 +14,8 @@ export const CLIPS = [
   'solo-end',
   'test',
   'listen',
+  'tournament',
+  'record',
 ]
 
 /** Nahrávky navíc: jména hráčů a zapnuté volitelné funkce. */

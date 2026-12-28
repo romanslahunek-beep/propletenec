@@ -20,6 +20,8 @@ export interface RunnerState {
   remainingMs: number
   /** Celá délka odpočtu tohoto tahu. */
   countdownMs: number
+  /** Čistý čas hry bez pauz. */
+  playedMs: number
   soundOk: boolean
 }
 
@@ -28,16 +30,29 @@ export const DRAW_MS = 1100
 /** Mizející barvu stačí vzít na vědomí, nikdo se nehýbe. */
 export const VANISH_PAUSE_MS = 3000
 
+export interface Pace {
+  pauseMs: number
+  /** Zrychlování: pauza se každým tahem zkrátí o 4 % až sem. Null znamená stálou pauzu. */
+  minPauseMs: number | null
+}
+
+export function pauseAt({ pauseMs, minPauseMs }: Pace, turns: number): number {
+  if (minPauseMs === null) return pauseMs
+  return Math.max(Math.min(minPauseMs, pauseMs), Math.round(pauseMs * 0.96 ** Math.max(0, turns - 1)))
+}
+
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 export class GameRunner {
   state: RunnerState
   private run = 0
+  private playedBefore = 0
+  private playingSince: number | null = null
   private timer: ReturnType<typeof setTimeout> | undefined
 
   constructor(
     playerIds: string[],
-    private pauseMs: number,
+    private pace: Pace,
     private announcer: Announcer,
     private onChange: (state: RunnerState) => void,
     rules: Rules = BASIC_RULES,
@@ -46,8 +61,9 @@ export class GameRunner {
     this.state = {
       game: createGame(playerIds, rules),
       phase: 'announcing',
-      remainingMs: pauseMs,
-      countdownMs: pauseMs,
+      remainingMs: pace.pauseMs,
+      countdownMs: pace.pauseMs,
+      playedMs: 0,
       soundOk: true,
     }
   }
@@ -111,7 +127,8 @@ export class GameRunner {
   private countdownFor(turn: Turn) {
     if (turn.kind === 'vanish') return VANISH_PAUSE_MS
     // Při výměně se hýbou dva hráči najednou.
-    return turn.kind === 'swap' ? this.pauseMs * 2 : this.pauseMs
+    const pauseMs = pauseAt(this.pace, this.state.game.turns)
+    return turn.kind === 'swap' ? pauseMs * 2 : pauseMs
   }
 
   private async announce(draw: boolean) {
@@ -146,7 +163,16 @@ export class GameRunner {
   }
 
   private set(change: Partial<RunnerState>) {
-    this.state = { ...this.state, ...change }
+    const phase = change.phase ?? this.state.phase
+    const stopped = phase === 'paused' || phase === 'choosing' || phase === 'finished'
+    const now = Date.now()
+    if (!stopped) this.playingSince ??= now
+    const playedMs = this.playedBefore + (this.playingSince === null ? 0 : now - this.playingSince)
+    if (stopped) {
+      this.playedBefore = playedMs
+      this.playingSince = null
+    }
+    this.state = { ...this.state, ...change, playedMs }
     this.onChange(this.state)
   }
 }

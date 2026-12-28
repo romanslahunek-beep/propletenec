@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { nameSlug } from '../audio/names'
 import type { VoiceId } from '../audio/voices'
-import { MAX_PLAYERS, SPECIALS } from '../game/engine'
+import { MAX_PLAYERS } from '../game/engine'
 import { MAX_PAUSE, MIN_PAUSE, NAME_LENGTH, newPlayer, type Player, type SavedData } from '../storage'
 import { Ribbons } from './Ribbons'
 import { SoundCheck } from './SoundCheck'
@@ -16,17 +16,18 @@ interface Props {
   onVoice(voice: VoiceId): Promise<boolean>
   onStart(): void
   onSettings(): void
+  onRecords(): void
   onDiagnostics(): void
 }
 
-export function Home({ data, saved, clipsReady, onRetrySounds, onChange, onEdit, onVoice, onStart, onSettings, onDiagnostics }: Props) {
+export function Home({ data, saved, clipsReady, onRetrySounds, onChange, onEdit, onVoice, onStart, onSettings, onRecords, onDiagnostics }: Props) {
   const [name, setName] = useState('')
   const { players, selectedIds, pauseSeconds } = data
   const full = selectedIds.length >= MAX_PLAYERS
 
   const unknown = players.filter((p) => selectedIds.includes(p.id) && !nameSlug(p.name)).map((p) => p.name)
 
-  const extras = data.specials.length + (data.quips ? 1 : 0)
+  const extras = [...data.specials, data.quips, data.speedUp, data.kids, data.soloChallenge, data.tournament].filter(Boolean).length
 
   const add = (e: FormEvent) => {
     e.preventDefault()
@@ -124,11 +125,17 @@ export function Home({ data, saved, clipsReady, onRetrySounds, onChange, onEdit,
 
         <button className="card" onClick={onSettings}>
           <span>
-            <strong>Speciální tahy a hlášky</strong>
-            <small>{extras === 0 ? 'Vypnuté, hraje se čistý základ' : `Zapnuto: ${extras} z ${SPECIALS.length + 1}`}</small>
+            <strong>Režimy a speciální tahy</strong>
+            <small>{extras === 0 ? 'Vypnuté, hraje se čistý základ' : `Zapnuté volby: ${extras}`}</small>
           </span>
           <b>Nastavit</b>
         </button>
+        {(data.soloChallenge || data.records.length > 0) && (
+          <button className="card" onClick={onRecords}>
+            <strong>Rekordy</strong>
+            <b>Zobrazit</b>
+          </button>
+        )}
 
         <SoundCheck
           ready={clipsReady === true}

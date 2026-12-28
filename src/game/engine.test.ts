@@ -16,7 +16,7 @@ const play = (game: Game, turns: number) => {
 /** Dlouhá hra, ve které je speciální tah, kdykoli to jde. */
 const history = (specials: Special[], players = ['a', 'b', 'c'], rules: Partial<Rules> = {}, length = 1500) => {
   const all: Game[] = []
-  let game = createGame(players, { specials, chance: 0.5, taskCount: 5, ...rules })
+  let game = createGame(players, { specials, chance: 0.5, tasks: [3, 7, 8, 20, 41], kids: false, ...rules })
   for (let i = 0; i < length; i++) all.push((game = nextTurn(game)))
   return all
 }
@@ -122,7 +122,7 @@ describe('speciální tahy', () => {
   })
 
   it('výměna míst je jen s jiným hráčem, který je ve hře', () => {
-    const { game } = play(createGame(['a', 'b', 'c'], { specials: ['swap'], chance: 1, taskCount: 0 }), 3)
+    const { game } = play(createGame(['a', 'b', 'c'], { specials: ['swap'], chance: 1, tasks: [], kids: false }), 3)
     let g = playerFell(game, 'b')
     for (let i = 0; i < 200; i++) {
       g = nextTurn(g)
@@ -140,6 +140,20 @@ describe('speciální tahy', () => {
     expect(new Set(tasks.slice(0, 5)).size).toBe(5)
     tasks.forEach((t, i) => expect(t).not.toBe(tasks[i + 1]))
   })
+})
+
+it('dětský režim nikdy neroztáhne hráče přes celou podložku', () => {
+  const at: Record<string, Partial<Record<string, string>>> = {}
+  const seen = new Set<string>()
+  for (const { current } of history([], ['a', 'b'], { kids: true })) {
+    const { turn, playerId } = current!
+    if (turn.kind !== 'move') continue
+    at[playerId!] = { ...at[playerId!], [turn.limb]: turn.color }
+    const colors = Object.values(at[playerId!]!)
+    expect(colors.includes('green') && colors.includes('red')).toBe(false)
+    seen.add(`${turn.limb}-${turn.color}`)
+  }
+  expect(seen.size).toBe(16)
 })
 
 it('pickFresh zvládne i jedinou položku', () => {

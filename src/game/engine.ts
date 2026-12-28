@@ -5,6 +5,9 @@ export const COLORS = ['red', 'blue', 'yellow', 'green'] as const
 export type Limb = (typeof LIMBS)[number]
 export type Color = (typeof COLORS)[number]
 
+/** Pořadí barevných řad na podložce. */
+const MAT: Color[] = ['green', 'yellow', 'blue', 'red']
+
 export const MAX_PLAYERS = 6
 export const VANISH_TURNS = 3
 
@@ -26,11 +29,13 @@ export interface Rules {
   specials: Special[]
   /** Pravděpodobnost speciálního tahu, 0 až 1. */
   chance: number
-  /** Kolik úkolů je na výběr, přibalených i vlastních. */
-  taskCount: number
+  /** Čísla úkolů, ze kterých se losuje. */
+  tasks: number[]
+  /** Lehčí tahy: hráč nikdy nemusí být roztažený přes celou podložku. */
+  kids: boolean
 }
 
-export const BASIC_RULES: Rules = { specials: [], chance: 0, taskCount: 0 }
+export const BASIC_RULES: Rules = { specials: [], chance: 0, tasks: [], kids: false }
 
 export interface Game {
   rules: Rules
@@ -42,6 +47,9 @@ export interface Game {
   /** Kdo hrál naposledy, od něj se pokračuje v pořadí. */
   lastPlayer: string | null
   lastTurns: Record<string, Turn>
+  /** Kde má kdo ruce a nohy, pokud to z tahů víme. */
+  placed: Record<string, Partial<Record<Limb, Color>>>
+  /** Pořadí úkolů v rules.tasks, které už padly. */
   /** turnsLeft počítá i tah, který se právě hraje. */
   vanished: { color: Color; turnsLeft: number } | null
   usedTasks: number[]
@@ -63,6 +71,7 @@ export function createGame(playerIds: string[], rules: Rules = BASIC_RULES): Gam
     current: null,
     lastPlayer: null,
     lastTurns: {},
+    placed: {},
     vanished: null,
     usedTasks: [],
     turns: 0,
@@ -104,7 +113,16 @@ function options(game: Game, kind: Exclude<Turn['kind'], 'task' | 'vanish'>, pla
       : kind === 'move'
         ? LIMBS.flatMap((limb) => colors.map((color) => ({ kind, limb, color })))
         : LIMBS.map((limb) => ({ kind, limb }))
-  return all.filter((t) => !same(t, game.lastTurns[playerId]))
+  const placed = game.placed[playerId] ?? {}
+  return all.filter(
+    (t) => !same(t, game.lastTurns[playerId]) && !(game.rules.kids && t.kind === 'move' && isWide(placed, t)),
+  )
+}
+
+/** Skončil by hráč po tahu zároveň na obou krajních řadách? */
+function isWide(placed: Partial<Record<Limb, Color>>, move: { limb: Limb; color: Color }) {
+  const rows = Object.values({ ...placed, [move.limb]: move.color }).map((c) => MAT.indexOf(c))
+  return Math.max(...rows) - Math.min(...rows) === MAT.length - 1
 }
 
 /** Barva se vrátí, až když se její poslední tah dohraje. */
@@ -121,12 +139,12 @@ export function nextTurn(before: Game, random: Random = Math.random): Game {
   const playerId = upcoming.find((id) => !game.out.includes(id))!
 
   // První kolo je vždy obyčejné, ať mají všichni o co se opřít.
-  const { specials, chance, taskCount } = game.rules
+  const { specials, chance, tasks } = game.rules
   const special = specials.length > 0 && game.turns >= game.order.length && random() < chance
   const possible = specials.filter(
     (kind) =>
       (kind === 'vanish' && !game.vanished) ||
-      (kind === 'task' && taskCount > 0) ||
+      (kind === 'task' && tasks.length > 0) ||
       ((kind === 'air' || kind === 'joker' || kind === 'swap') && options(game, kind, playerId).length > 0),
   )
   const kind = special && possible.length > 0 ? pick(possible, random) : 'move'
@@ -144,15 +162,21 @@ export function nextTurn(before: Game, random: Random = Math.random): Game {
   let usedTasks = game.usedTasks
   if (kind === 'task') {
     const last = game.lastTurns[playerId]
-    const fresh = pickFresh(taskCount, usedTasks, random, last?.kind === 'task' ? last.task : undefined)
-    turn = { kind, task: fresh.value }
+    const avoid = last?.kind === 'task' ? tasks.indexOf(last.task) : undefined
+    const fresh = pickFresh(tasks.length, usedTasks, random, avoid)
+    turn = { kind, task: tasks[fresh.value]! }
     usedTasks = fresh.used
   } else {
     turn = pick(options(game, kind, playerId), random)
   }
+  const placed = { ...game.placed[playerId] }
+  if (turn.kind === 'move') placed[turn.limb] = turn.color
+  else if (turn.kind === 'air' || turn.kind === 'joker') delete placed[turn.limb]
   return {
     ...game,
     current: { playerId, turn },
+    // Po výměně míst stojí oba jinde a jejich polohu neznáme.
+    placed: { ...game.placed, [playerId]: turn.kind === 'swap' ? {} : placed, ...(turn.kind === 'swap' && { [turn.partnerId]: {} }) },
     lastPlayer: playerId,
     lastTurns: { ...game.lastTurns, [playerId]: turn },
     usedTasks,

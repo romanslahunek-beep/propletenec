@@ -337,6 +337,61 @@ button:active:not(:disabled) {
   transform: translateX(22px);
 }
 
+.switches h2 {
+  margin-bottom: 2px;
+}
+
+.range {
+  padding: 0 18px;
+  font-weight: 700;
+}
+
+.range span {
+  display: flex;
+  justify-content: space-between;
+}
+
+.ranking {
+  width: 100%;
+  display: grid;
+  gap: 8px;
+  text-align: left;
+}
+
+.ranking li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 18px;
+  border-radius: 18px;
+  background: var(--card);
+}
+
+.ranking b {
+  min-width: 28px;
+  font-size: 22px;
+}
+
+.ranking span {
+  flex: 1;
+  min-width: 0;
+}
+
+.ranking strong,
+.ranking small {
+  display: block;
+}
+
+.ranking small {
+  color: var(--soft);
+}
+
+.ranking output {
+  font-size: 22px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
 .tasks {
   display: grid;
   gap: 8px;

@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import type { Special } from '../game/engine'
 import tasks from '../game/tasks.json'
-import { TASK_LENGTH, type Frequency, type SavedData } from '../storage'
+import { LOWEST_PAUSE, MAX_WINS, MIN_WINS, TASK_LENGTH, type Frequency, type SavedData } from '../storage'
 import { BackButton } from './BackButton'
+import { Switch } from './Switch'
 
 const SPECIAL_TEXT: [Special, string, string][] = [
   ['air', 'Do vzduchu', 'Zvedni ruku nebo nohu a drž ji nahoře až do svého dalšího tahu.'],
@@ -26,7 +27,8 @@ interface Props {
 
 export function GameSettings({ data, onChange, onBack }: Props) {
   const [task, setTask] = useState('')
-  const { specials, frequency, customTasks, quips } = data
+  const { specials, frequency, customTasks, quips, speedUp, kids, tournament } = data
+  const alone = data.selectedIds.length === 1
 
   const addTask = (e: FormEvent) => {
     e.preventDefault()
@@ -39,9 +41,52 @@ export function GameSettings({ data, onChange, onBack }: Props) {
     <div className="page">
       <main className="scroll">
         <BackButton onClick={onBack} />
-        <h1>Speciální tahy a hlášky</h1>
+        <h1>Nastavení hry</h1>
 
         <section className="switches">
+          <h2>Režimy</h2>
+          <Switch
+            title="Zrychlování"
+            text="Pauza se každým tahem trochu zkrátí. Nejde spojit s dětským režimem."
+            on={speedUp}
+            onToggle={(on) => onChange({ speedUp: on, ...(on && { kids: false }) })}
+          />
+          {speedUp && (
+            <label className="range">
+              <span>Nejkratší pauza <output>{Math.min(data.minPauseSeconds, data.pauseSeconds)} s</output></span>
+              <input type="range" min={LOWEST_PAUSE} max={data.pauseSeconds} value={Math.min(data.minPauseSeconds, data.pauseSeconds)} onChange={(e) => onChange({ minPauseSeconds: Number(e.target.value) })} />
+            </label>
+          )}
+          <Switch
+            title="Dětský režim"
+            text="O polovinu delší pauzy, dětské úkoly a nikdo se nemusí natáhnout od zelené až na červenou. Nejde spojit se zrychlováním."
+            on={kids}
+            onToggle={(on) => onChange({ kids: on, ...(on && { speedUp: false }) })}
+          />
+          <Switch
+            title="Sólo výzva"
+            text="Když hraje jeden hráč, měří se čas a tahy a ukládá rekord."
+            on={data.soloChallenge}
+            onToggle={(on) => onChange({ soloChallenge: on })}
+          />
+          {data.soloChallenge && !alone && <p className="hint">Teď se nepoužije, vybraný musí být právě jeden hráč.</p>}
+          <Switch
+            title="Turnaj"
+            text="Hraje se víc kol, dokud někdo nenasbírá zvolený počet výher. Pro dva a víc hráčů."
+            on={tournament}
+            onToggle={(on) => onChange({ tournament: on })}
+          />
+          {tournament && (
+            <label className="range">
+              <span>Výher k vítězství <output>{data.tournamentWins}</output></span>
+              <input type="range" min={MIN_WINS} max={MAX_WINS} value={data.tournamentWins} onChange={(e) => onChange({ tournamentWins: Number(e.target.value) })} />
+            </label>
+          )}
+          {tournament && alone && <p className="hint">Teď se nepoužije, turnaj potřebuje aspoň dva hráče.</p>}
+        </section>
+
+        <section className="switches">
+          <h2>Speciální tahy</h2>
           {SPECIAL_TEXT.map(([id, title, text]) => (
             <Switch
               key={id}
@@ -51,7 +96,8 @@ export function GameSettings({ data, onChange, onBack }: Props) {
               onToggle={(on) => onChange({ specials: on ? [...specials, id] : specials.filter((s) => s !== id) })}
             />
           ))}
-          {specials.includes('swap') && data.selectedIds.length < 2 && (
+          {specials.includes('swap') && kids && <p className="hint">V dětském režimu se výměna míst nelosuje.</p>}
+          {specials.includes('swap') && !kids && data.selectedIds.length < 2 && (
             <p className="hint">Výměna míst potřebuje aspoň dva hráče. V sólo hře se nelosuje.</p>
           )}
         </section>
@@ -105,17 +151,5 @@ export function GameSettings({ data, onChange, onBack }: Props) {
         )}
       </main>
     </div>
-  )
-}
-
-function Switch({ title, text, on, onToggle }: { title: string; text: string; on: boolean; onToggle(on: boolean): void }) {
-  return (
-    <button className="switch" role="switch" aria-checked={on} onClick={() => onToggle(!on)}>
-      <span>
-        <strong>{title}</strong>
-        <small>{text}</small>
-      </span>
-      <i />
-    </button>
   )
 }

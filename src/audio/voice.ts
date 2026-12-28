@@ -196,7 +196,7 @@ async function sequence(...steps: (() => Promise<boolean>)[]): Promise<boolean> 
 const QUIP_CHANCE = 0.35
 const usedQuips: Record<keyof typeof quips, number[]> = { turn: [], fall: [], win: [] }
 
-export function createAnnouncer(players: Player[], options: Pick<SavedData, 'quips' | 'customTasks'>): Announcer {
+export function createAnnouncer(players: Player[], options: Pick<SavedData, 'quips' | 'customTasks'>, special: () => 'tournament' | 'record' | null): Announcer {
   const index = (id: string) => players.findIndex((p) => p.id === id)
   const clip = (id: string) => () => playClip(id)
 
@@ -244,7 +244,11 @@ export function createAnnouncer(players: Player[], options: Pick<SavedData, 'qui
     name: (id) => sequence(name(id)),
     turn: (turn) => sequence(...instruction(turn)),
     out: (id) => sequence(name(id), clip('out'), quip('fall')),
-    end: (id) => (id ? sequence(clip('winner'), name(id), quip('win')) : sequence(clip('solo-end'), quip('fall'))),
+    end: (id) => {
+      const extra = special()
+      if (id) return sequence(clip(extra === 'tournament' ? extra : 'winner'), name(id), quip('win'))
+      return sequence(clip('solo-end'), extra === 'record' ? clip(extra) : quip('fall'))
+    },
     stop: stopVoice,
   }
 }

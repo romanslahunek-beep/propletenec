@@ -1,5 +1,6 @@
 import { unlock } from '../audio/voice'
 import { activePlayers, COLORS, type Turn } from '../game/engine'
+import { formatTime } from '../game/records'
 import type { GameRunner, RunnerState } from '../game/runner'
 import { COLOR_NAME } from '../labels'
 import type { Player } from '../storage'
@@ -13,13 +14,15 @@ interface Props {
   players: Player[]
   runner: GameRunner
   customTasks: string[]
+  /** Sólo výzva ukazuje běžící čas. */
+  timed: boolean
   leaving: boolean
   onBack(): void
   onQuit(): void
 }
 
-export function GameScreen({ state, players, runner, customTasks, leaving, onBack, onQuit }: Props) {
-  const { game, phase, remainingMs, countdownMs, soundOk } = state
+export function GameScreen({ state, players, runner, customTasks, timed, leaving, onBack, onQuit }: Props) {
+  const { game, phase, remainingMs, countdownMs, playedMs, soundOk } = state
   const current = game.current
   const player = players.find((p) => p.id === current?.playerId)
 
@@ -80,6 +83,7 @@ export function GameScreen({ state, players, runner, customTasks, leaving, onBac
       <div className="flood" key={`${game.turns}-${look}`} />
       <div className="top">
         <BackButton onClick={onBack} />
+        {timed && <p className="badge">{formatTime(playedMs)}</p>}
         {game.vanished && turn?.kind !== 'vanish' && (
           <p className="badge">Bez {COLOR_NAME[game.vanished.color][1]}, zbývá tahů: {game.vanished.turnsLeft}</p>
         )}

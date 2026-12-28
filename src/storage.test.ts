@@ -4,12 +4,16 @@ import { newPlayer, parse } from './storage'
 
 const defaults = {
   helpSeen: false, voice: VOICES[0].id, specials: [], frequency: 'normal', customTasks: [], quips: false,
+  speedUp: false, minPauseSeconds: 4, kids: false, soloChallenge: false, tournament: false, tournamentWins: 3,
+  score: null, records: [],
 }
 const anna = { id: '1', name: 'Anna', color: '#fff', avatar: '🦊' }
 
 it('uložená data se vrátí beze změny', () => {
   const data = { players: [anna], selectedIds: ['1'], pauseSeconds: 15, helpSeen: true, voice: VOICES[1].id,
-    specials: ['air', 'swap'], frequency: 'often', customTasks: ['Zatleskej očima.'], quips: true }
+    specials: ['air', 'swap'], frequency: 'often', customTasks: ['Zatleskej očima.'], quips: true,
+    speedUp: true, minPauseSeconds: 6, kids: false, soloChallenge: true, tournament: true, tournamentWins: 5,
+    score: { playerIds: ['1'], wins: { '1': 2 } }, records: [{ name: 'Anna', ms: 5000, turns: 3, date: '2026-12-28' }] }
   expect(parse(JSON.stringify(data))).toEqual(data)
 })
 
@@ -22,7 +26,8 @@ it('prázdná nebo poškozená data dají výchozí hodnoty', () => {
 
 it('zahodí vadného hráče, neznámý výběr a srovná pauzu do mezí', () => {
   const raw = { players: [anna, { id: '2' }, null], selectedIds: ['1', '2', '9'], pauseSeconds: 99, voice: 'neznámý',
-    specials: ['nesmysl'], frequency: 'xx', customTasks: [5, ''] }
+    specials: ['nesmysl'], frequency: 'xx', customTasks: [5, ''],
+    score: { playerIds: 3 }, records: [null, { name: 'x' }], tournamentWins: 'x' }
   expect(parse(JSON.stringify(raw))).toEqual({
     players: [anna],
     selectedIds: ['1'],

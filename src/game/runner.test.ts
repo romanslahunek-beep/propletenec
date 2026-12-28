@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { Rules } from './engine'
-import { DRAW_MS, GameRunner, VANISH_PAUSE_MS, type Announcer } from './runner'
+import { DRAW_MS, GameRunner, pauseAt, VANISH_PAUSE_MS, type Announcer } from './runner'
 
 const SPEECH = 2000
 /** Jméno a tah jsou dvě hlášení za sebou. */
@@ -20,7 +20,7 @@ function setup(players = ['a', 'b'], result = true, rules?: Rules) {
     end: (id) => say(`konec ${id}`),
     stop: () => {},
   }
-  return new GameRunner(players, 5000, announcer, () => {}, rules)
+  return new GameRunner(players, { pauseMs: 5000, minPauseMs: null }, announcer, () => {}, rules)
 }
 
 beforeEach(() => {
@@ -115,7 +115,7 @@ it('losování trvá aspoň chvíli, i když jméno nezazní', async () => {
 
 it('výměna míst dá dvojnásobný čas, mizející barva krátký', async () => {
   for (const [special, ms] of [['swap', 10_000], ['vanish', VANISH_PAUSE_MS]] as const) {
-    const r = setup(['a', 'b'], true, { specials: [special], chance: 1, taskCount: 0 })
+    const r = setup(['a', 'b'], true, { specials: [special], chance: 1, tasks: [], kids: false })
     r.next()
     r.next()
     r.next()
@@ -123,4 +123,29 @@ it('výměna míst dá dvojnásobný čas, mizející barva krátký', async () 
     expect(r.state.countdownMs).toBe(ms)
     r.dispose()
   }
+})
+
+it('čas hry nepočítá pauzu ani výběr hráče', async () => {
+  const r = setup(['a'])
+  void r.start()
+  await pass(3000)
+  r.pause()
+  expect(r.state.playedMs).toBe(3000)
+  await pass(60_000)
+  r.resume()
+  await pass(2000)
+  r.chooseFallen()
+  await pass(9000)
+  void r.fell('a')
+  expect(r.state).toMatchObject({ phase: 'finished', playedMs: 5000 })
+})
+
+it('zrychlování zkracuje pauzu až na minimum', () => {
+  const pace = { pauseMs: 10_000, minPauseMs: 4000 }
+  const pauses = Array.from({ length: 60 }, (_, i) => pauseAt(pace, i + 1))
+  expect(pauses[0]).toBe(10_000)
+  pauses.slice(1).forEach((p, i) => expect(p).toBeLessThanOrEqual(pauses[i]!))
+  expect(pauses.at(-1)).toBe(4000)
+  expect(pauseAt({ pauseMs: 5000, minPauseMs: 8000 }, 9)).toBe(5000)
+  expect(pauseAt({ pauseMs: 5000, minPauseMs: null }, 99)).toBe(5000)
 })

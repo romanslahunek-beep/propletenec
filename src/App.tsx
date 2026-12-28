@@ -1,17 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { createAnnouncer, loadClips, unlock } from './audio/voice'
 import { GameRunner, type RunnerState } from './game/runner'
-import tasks from './game/tasks.json'
+import { addRecord } from './game/records'
+import { addWin, champion, currentScore } from './game/tournament'
 import { Diagnostics } from './screens/Diagnostics'
 import { GameScreen } from './screens/GameScreen'
 import { GameSettings } from './screens/GameSettings'
 import { Home } from './screens/Home'
 import { PlayerEditor } from './screens/PlayerEditor'
-import { Results } from './screens/Results'
-import { FREQUENCY, load, save, type Player, type SavedData } from './storage'
+import { Records } from './screens/Records'
+import { Results, type Outcome } from './screens/Results'
+import { gameSetup, type Setup } from './setup'
+import { load, save, type Player, type SavedData } from './storage'
 import { allowSleep, keepAwake } from './wakeLock'
 
-type Screen = 'home' | 'game' | 'diagnostics' | 'settings'
+type Screen = 'home' | 'game' | 'diagnostics' | 'settings' | 'records'
 
 export function App() {
   const [data, setData] = useState(load)
@@ -20,6 +23,8 @@ export function App() {
   const [editing, setEditing] = useState<Player | null>(null)
   const [clipsReady, setClipsReady] = useState<boolean | null>(null)
   const [game, setGame] = useState<RunnerState | null>(null)
+  const [mode, setMode] = useState<Setup['mode']>(null)
+  const [outcome, setOutcome] = useState<Outcome | null>(null)
   const [leaving, setLeaving] = useState(false)
   const [playing, setPlaying] = useState<Player[]>([])
   const runner = useRef<GameRunner | null>(null)
@@ -47,10 +52,31 @@ export function App() {
     return () => document.removeEventListener('visibilitychange', onHide)
   }, [])
 
+  const latest = useRef(data)
   const update = (change: Partial<SavedData>) => {
-    const next = { ...data, ...change }
+    // Přes ref, protože konec hry se ozve až dlouho po vykreslení, ze kterého hra vyšla.
+    const next = { ...latest.current, ...change }
+    latest.current = next
     setData(next)
     setSaved(save(next))
+  }
+
+  /** Zapíše výsledek do turnaje nebo rekordů. */
+  const settle = ({ game, playedMs }: RunnerState, mode: Setup['mode'], players: Player[]): Outcome | null => {
+    const saved = latest.current
+    if (mode === 'tournament') {
+      const target = saved.tournamentWins
+      const score = addWin(currentScore(saved.score, game.order, target), game.winnerId!)
+      update({ score })
+      return { mode, score, target }
+    }
+    if (mode === 'solo') {
+      const result = { name: players[0]!.name, ms: playedMs, turns: game.turns, date: new Date().toISOString().slice(0, 10) }
+      const { records, best } = addRecord(saved.records, result)
+      update({ records })
+      return { mode, best }
+    }
+    return null
   }
 
   const startGame = () => {
@@ -58,23 +84,29 @@ export function App() {
     keepAwake()
     if (!data.helpSeen) update({ helpSeen: true })
     const players = data.selectedIds.map((id) => data.players.find((p) => p.id === id)!)
+    const setup = gameSetup(data)
+    let result: Outcome | null = null
     runner.current?.dispose()
     const r = new GameRunner(
       players.map((p) => p.id),
-      data.pauseSeconds * 1000,
-      createAnnouncer(players, data),
+      setup.pace,
+      createAnnouncer(players, data, () => {
+        if (result?.mode === 'solo') return result.best ? 'record' : null
+        return result && champion(result.score, result.target) ? 'tournament' : null
+      }),
       (state) => {
         setGame(state)
-        if (state.phase === 'finished') allowSleep()
+        if (state.phase !== 'finished') return
+        allowSleep()
+        result = settle(state, setup.mode, players)
+        setOutcome(result)
       },
-      {
-        specials: data.specials,
-        chance: FREQUENCY[data.frequency],
-        taskCount: tasks.length + data.customTasks.length,
-      },
+      setup.rules,
     )
     runner.current = r
     setPlaying(players)
+    setMode(setup.mode)
+    setOutcome(null)
     setGame(r.state)
     setScreen('game')
     void r.start()
@@ -96,7 +128,7 @@ export function App() {
 
   const back = () => {
     if (place === 'editor') setEditing(null)
-    else if (place === 'diagnostics' || place === 'settings') setScreen('home')
+    else if (place === 'diagnostics' || place === 'settings' || place === 'records') setScreen('home')
     else if (place === 'finished') goHome()
     else if (place === 'choosing') runner.current?.resume()
     else if (place === 'leaving') setLeaving(false)
@@ -119,13 +151,14 @@ export function App() {
 
   if (screen === 'game' && game && runner.current) {
     return game.phase === 'finished' ? (
-      <Results game={game.game} players={playing} onAgain={startGame} onHome={goHome} />
+      <Results game={game.game} playedMs={game.playedMs} players={playing} outcome={outcome} onAgain={startGame} onHome={goHome} />
     ) : (
-      <GameScreen state={game} players={playing} runner={runner.current} customTasks={data.customTasks} leaving={leaving} onBack={back} onQuit={goHome} />
+      <GameScreen state={game} players={playing} runner={runner.current} customTasks={data.customTasks} timed={mode === 'solo'} leaving={leaving} onBack={back} onQuit={goHome} />
     )
   }
   if (screen === 'diagnostics') return <Diagnostics onBack={back} />
   if (screen === 'settings') return <GameSettings data={data} onChange={update} onBack={back} />
+  if (screen === 'records') return <Records records={data.records} onBack={back} />
   if (editing) {
     return (
       <PlayerEditor
@@ -159,6 +192,7 @@ export function App() {
       }}
       onStart={startGame}
       onSettings={() => setScreen('settings')}
+      onRecords={() => setScreen('records')}
       onDiagnostics={() => setScreen('diagnostics')}
     />
   )

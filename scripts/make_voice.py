@@ -36,6 +36,8 @@ CLIPS |= {
     "listen": "Teď mluv.",
     "swap": "Výměna míst!",
     "and": "a",
+    "tournament": "Konec turnaje! Celkovým vítězem je",
+    "record": "Nový rekord!",
     "custom": "Úkol si přečti na displeji.",
 }
 CLIPS |= {f"{l}-air": f"{lt} do vzduchu!" for l, lt in LIMBS.items()}
