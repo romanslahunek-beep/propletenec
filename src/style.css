@@ -331,6 +331,7 @@ button:active:not(:disabled) {
 }
 
 .card b {
+  white-space: nowrap;
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -937,6 +938,21 @@ input[type='range'] {
   background: var(--fg);
   transform-origin: left;
   transition: transform 0.1s linear;
+}
+
+/* Mikrofon svítí, jen když telefon opravdu poslouchá. */
+.ear {
+  height: 0.75em;
+  margin-right: 0.35em;
+  vertical-align: -0.05em;
+  fill: currentColor;
+}
+
+.ear path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
 }
 
 .alert {

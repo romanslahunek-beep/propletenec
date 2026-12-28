@@ -1,7 +1,7 @@
+import { useContext } from 'react'
 import { COLORS, VANISH_TURNS, type Limb, type Turn } from '../game/engine'
-import tasks from '../game/tasks.json'
-import { COLOR_NAME, COLOR_TEXT, LIMB_TEXT } from '../labels'
 import type { Player } from '../storage'
+import { LangContext, TASKS, useTexts } from '../texts'
 import { Shape } from './Shape'
 
 interface Props {
@@ -12,13 +12,15 @@ interface Props {
 
 /** Velký nápis tahu, čitelný ze 3 metrů. */
 export function TurnFace({ turn, players, customTasks }: Props) {
+  const t = useTexts()
+  const tasks = TASKS[useContext(LangContext)]
   switch (turn.kind) {
     case 'move':
       return (
         <>
           <LimbText limb={turn.limb} />
           <p className="color">
-            <span>na <Shape color={turn.color} /></span> <span>{COLOR_TEXT[turn.color]}</span>
+            <span>{t.on} <Shape color={turn.color} /></span> <span>{t.onColor[turn.color]}</span>
           </p>
         </>
       )
@@ -27,8 +29,8 @@ export function TurnFace({ turn, players, customTasks }: Props) {
         <>
           <LimbText limb={turn.limb} />
           <p className="color">
-            <span>do <svg className="shape" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 94 50H68V96H32V50H6Z" /></svg></span>
-            <span>vzduchu</span>
+            <span>{t.air[0]} <svg className="shape" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 94 50H68V96H32V50H6Z" /></svg></span>
+            <span>{t.air[1]}</span>
           </p>
         </>
       )
@@ -37,7 +39,7 @@ export function TurnFace({ turn, players, customTasks }: Props) {
         <>
           <LimbText limb={turn.limb} />
           <p className="color">
-            <span>vyber si</span> <span>barvu</span>
+            <span>{t.joker[0]}</span> <span>{t.joker[1]}</span>
           </p>
           <div className="all-shapes">{COLORS.map((c) => <Shape key={c} color={c} />)}</div>
         </>
@@ -51,7 +53,7 @@ export function TurnFace({ turn, players, customTasks }: Props) {
       return (
         <>
           <PlayerName player={partner} />
-          <p className="limb"><span>výměna</span> <span>míst</span></p>
+          <p className="limb"><span>{t.swap[0]}</span> <span>{t.swap[1]}</span></p>
         </>
       )
     }
@@ -60,9 +62,9 @@ export function TurnFace({ turn, players, customTasks }: Props) {
         <>
           <div className={`crossed ${turn.color}`}><Shape color={turn.color} /></div>
           <p className="color">
-            <span>{COLOR_NAME[turn.color][0]}</span> <span>mizí</span>
+            <span>{t.vanish[turn.color][0]}</span> <span>{t.vanish[turn.color][1]}</span>
           </p>
-          <p className="note">Na {VANISH_TURNS} tahy. Kdo na ní je, zůstává.</p>
+          <p className="note">{t.vanishNote(VANISH_TURNS)}</p>
         </>
       )
   }
@@ -77,9 +79,10 @@ export function PlayerName({ player }: { player: Player }) {
 }
 
 function LimbText({ limb }: { limb: Limb }) {
+  const [side, part] = useTexts().limb[limb]
   return (
     <p className="limb">
-      <span>{LIMB_TEXT[limb][0]}</span> <span>{LIMB_TEXT[limb][1]}</span>
+      <span>{side}</span> <span>{part}</span>
     </p>
   )
 }

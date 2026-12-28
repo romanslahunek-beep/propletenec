@@ -3,6 +3,7 @@ import { VOICES, type VoiceId } from './audio/voices'
 import { MAX_PLAYERS, SPECIALS, type Special } from './game/engine'
 import type { SoloRecord } from './game/records'
 import type { Score } from './game/tournament'
+import { LANGS, type Lang } from './texts'
 
 export interface Player {
   id: string
@@ -20,11 +21,19 @@ export interface SavedData {
   selectedIds: string[]
   pauseSeconds: number
   helpSeen: boolean
+  lang: Lang
   voice: VoiceId
   specials: Special[]
   frequency: Frequency
   customTasks: string[]
   quips: boolean
+  music: boolean
+  /** Hlasitosti v procentech. */
+  musicVolume: number
+  effects: boolean
+  effectsVolume: number
+  /** Povely hlasem, vylučují se s hudbou. */
+  commands: boolean
   speedUp: boolean
   minPauseSeconds: number
   kids: boolean
@@ -40,6 +49,7 @@ export const MIN_PAUSE = 2
 export const MAX_PAUSE = 30
 export const MIN_WINS = 2
 export const MAX_WINS = 10
+export const MIN_VOLUME = 10
 export const NAME_LENGTH = 14
 export const TASK_LENGTH = 80
 export const PLAYER_COLORS = ['#ff7a45', '#9b5cff', '#ff5fa2', '#12a8a0', '#5b7cfa', '#a8743a']
@@ -81,11 +91,17 @@ export function parse(raw: string | null): SavedData {
     selectedIds: selected.filter((id) => ids.includes(id)).slice(0, MAX_PLAYERS),
     pauseSeconds: range(saved.pauseSeconds, MIN_PAUSE, MAX_PAUSE, 10),
     helpSeen: saved.helpSeen === true,
+    lang: LANGS.find(([l]) => l === saved.lang)?.[0] ?? 'cs',
     voice: (VOICES.find((v) => v.id === saved.voice) ?? VOICES[0]).id,
     specials: SPECIALS.filter((s) => list(saved.specials).includes(s)),
     frequency: Object.keys(FREQUENCY).find((f) => f === saved.frequency) as Frequency ?? 'normal',
     customTasks: list(saved.customTasks).filter((t): t is string => typeof t === 'string' && t !== ''),
     quips: saved.quips === true,
+    music: saved.music === true && saved.commands !== true,
+    musicVolume: range(saved.musicVolume, MIN_VOLUME, 100, 50),
+    effects: saved.effects === true,
+    effectsVolume: range(saved.effectsVolume, MIN_VOLUME, 100, 60),
+    commands: saved.commands === true,
     speedUp: saved.speedUp === true,
     minPauseSeconds: range(saved.minPauseSeconds, MIN_PAUSE, MAX_PAUSE, 4),
     kids: saved.kids === true,

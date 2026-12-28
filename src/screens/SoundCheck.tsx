@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { testSound, unlock } from '../audio/voice'
 import { VOICES, type VoiceId } from '../audio/voices'
+import { useTexts } from '../texts'
 
 interface Props {
   ready: boolean
@@ -10,6 +11,7 @@ interface Props {
 }
 
 export function SoundCheck({ ready, voice, onVoice }: Props) {
+  const t = useTexts()
   const [step, setStep] = useState<'idle' | 'playing' | 'ask' | 'ok' | 'help'>('idle')
 
   const play = async () => {
@@ -27,7 +29,7 @@ export function SoundCheck({ ready, voice, onVoice }: Props) {
 
   return (
     <section>
-      <h2>Hlas</h2>
+      <h2>{t.voice}</h2>
       <div className="voices">
         {VOICES.map((v) => (
           <button key={v.id} aria-pressed={v.id === voice} onClick={() => choose(v.id)}>
@@ -36,22 +38,19 @@ export function SoundCheck({ ready, voice, onVoice }: Props) {
         ))}
       </div>
       <button className="secondary" disabled={!ready || step === 'playing'} onClick={play}>
-        {step === 'playing' ? 'Hraje…' : 'Vyzkoušet zvuk'}
+        {step === 'playing' ? t.playing : t.trySound}
       </button>
       {step === 'ask' && (
         <div className="ask">
-          <span>Zazněl hlas?</span>
-          <button onClick={() => setStep('ok')}>Ano</button>
-          <button onClick={() => setStep('help')}>Ne</button>
+          <span>{t.heardIt}</span>
+          <button onClick={() => setStep('ok')}>{t.yes}</button>
+          <button onClick={() => setStep('help')}>{t.no}</button>
         </div>
       )}
-      {step === 'ok' && <p className="hint">Výborně, můžete hrát.</p>}
+      {step === 'ok' && <p className="hint">{t.soundOk}</p>}
       {step === 'help' && (
         <ol className="help">
-          <li>Vypni tichý režim: přepni páčku na levém boku iPhonu tak, aby nebylo vidět oranžovou.</li>
-          <li>Přidej hlasitost horním tlačítkem na levém boku.</li>
-          <li>Odpoj sluchátka a reproduktory přes Bluetooth.</li>
-          <li>Zkus zvuk znovu. Když nepomůže, zavři appku a znovu ji otevři.</li>
+          {t.soundHelp.map((step) => <li key={step}>{step}</li>)}
         </ol>
       )}
     </section>

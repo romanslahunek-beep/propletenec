@@ -4,12 +4,11 @@
  */
 import { pickFresh, type Turn } from '../game/engine'
 import type { Announcer } from '../game/runner'
-import tasks from '../game/tasks.json'
 import type { Player, SavedData } from '../storage'
+import { TASKS, type Lang } from '../texts'
 import { CLIPS, extraClips } from './clips'
 import { nameSlug } from './names'
 import quips from './quips.json'
-import type { VoiceId } from './voices'
 
 interface Clip {
   buffer: AudioBuffer
@@ -20,7 +19,8 @@ const clips = new Map<string, Clip>()
 let context: AudioContext | null = null
 let contextStale = false
 let stopCurrent: (() => void) | null = null
-let voice: VoiceId | null = null
+/** Složka načtených nahrávek, třeba „cs/F2“. */
+let folder: string | null = null
 let speechFailures = 0
 /** Drží větu naživu, Safari ji jinak umí zahodit i s událostí onend. */
 let utterance: SpeechSynthesisUtterance | null = null
@@ -38,24 +38,26 @@ export function setAudioSession(type: AudioSessionType) {
 
 /** Načte nahrávky, které nastavení potřebuje. Vrací false, když se něco nestáhlo. */
 export async function loadClips(data: SavedData): Promise<boolean> {
-  const wanted = data.voice
-  if (voice !== wanted) {
+  const wanted = `${data.lang}/${data.voice}`
+  if (folder !== wanted) {
     clips.forEach((c) => URL.revokeObjectURL(c.url))
     clips.clear()
-    voice = wanted
+    folder = wanted
   }
   const missing = [...CLIPS, ...extraClips(data.players.map((p) => p.name), data.specials, data.quips)].filter((id) => !clips.has(id))
   if (missing.length === 0) return true
   const decoder = new OfflineAudioContext(1, 1, 44100)
   const results = await Promise.allSettled(
     missing.map(async (id) => {
-      const response = await fetch(`./audio/cs/${wanted}/${id}.mp3`)
+      // Jména jsou nahraná jen jednou, stejný hlas je řekne i v anglické hře.
+      const from = id.startsWith('names/') ? `cs/${data.voice}` : wanted
+      const response = await fetch(`./audio/${from}/${id}.mp3`)
       if (!response.ok) throw new Error(`${id}: ${response.status}`)
-      const data = await response.arrayBuffer()
-      const blob = new Blob([data], { type: 'audio/mpeg' })
-      const buffer = await decoder.decodeAudioData(data)
-      // Mezitím mohl hráč vybrat jiný hlas.
-      if (voice === wanted) clips.set(id, { url: URL.createObjectURL(blob), buffer })
+      const bytes = await response.arrayBuffer()
+      const blob = new Blob([bytes], { type: 'audio/mpeg' })
+      const buffer = await decoder.decodeAudioData(bytes)
+      // Mezitím mohl hráč vybrat jiný hlas nebo jazyk.
+      if (folder === wanted) clips.set(id, { url: URL.createObjectURL(blob), buffer })
     }),
   )
   return results.every((r) => r.status === 'fulfilled')
@@ -84,6 +86,10 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') contextStale = true
   else void context?.resume().catch(() => {})
 })
+
+/** Po skrytí appky nebo výpadku se zvuk obnoví až ťuknutím. */
+export const needsTap = () => contextStale
+export const audioContext = () => context
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
@@ -132,15 +138,15 @@ export async function playClip(id: string): Promise<boolean> {
 }
 
 /** Hlas telefonu, jen pro vlastní úkoly a jména bez nahrávky. Vrací false, když do 1,5 s nezačne mluvit. */
-function speak(text: string): Promise<boolean> {
+function speak(text: string, lang: Lang): Promise<boolean> {
   // Po dvou selháních už na něj hra nečeká, další ťuknutí dá hlasu novou šanci.
   if (!('speechSynthesis' in window) || speechFailures >= 2) return Promise.resolve(false)
   return new Promise((resolve) => {
     const u = new SpeechSynthesisUtterance(text)
     utterance = u
-    u.lang = 'cs-CZ'
-    const czech = speechSynthesis.getVoices().find((v) => v.lang.replace('_', '-') === 'cs-CZ')
-    if (czech) u.voice = czech
+    u.lang = lang === 'cs' ? 'cs-CZ' : 'en-US'
+    const native = speechSynthesis.getVoices().find((v) => v.lang.replace('_', '-') === u.lang)
+    if (native) u.voice = native
     let started = false
     const finish = (ok: boolean, cancel = false) => {
       clearTimeout(startLimit)
@@ -168,9 +174,9 @@ function speak(text: string): Promise<boolean> {
 }
 
 export const audioInfo = () => ({
-  context: context?.state ?? 'nezapnuto',
+  context: context?.state ?? null,
   session: 'audioSession' in navigator,
-  voice,
+  voice: folder,
   clips: `${CLIPS.filter((id) => clips.has(id)).length}/${CLIPS.length}`,
 })
 
@@ -196,7 +202,14 @@ async function sequence(...steps: (() => Promise<boolean>)[]): Promise<boolean> 
 const QUIP_CHANCE = 0.35
 const usedQuips: Record<keyof typeof quips, number[]> = { turn: [], fall: [], win: [] }
 
-export function createAnnouncer(players: Player[], options: Pick<SavedData, 'quips' | 'customTasks'>, special: () => 'tournament' | 'record' | null): Announcer {
+interface Ending {
+  special(): 'tournament' | 'record' | null
+  /** Pustí fanfáru a vrátí, kolik milisekund na ni hlas počká. */
+  fanfare(): number
+}
+
+export function createAnnouncer(players: Player[], options: Pick<SavedData, 'quips' | 'customTasks' | 'lang'>, ending: Ending): Announcer {
+  const { lang } = options
   const index = (id: string) => players.findIndex((p) => p.id === id)
   const clip = (id: string) => () => playClip(id)
 
@@ -206,7 +219,7 @@ export function createAnnouncer(players: Player[], options: Pick<SavedData, 'qui
     const clipId = `names/${nameSlug(player.name)}`
     if (clips.has(clipId)) return playClip(clipId)
     const run = generation
-    if (await speak(player.name)) return true
+    if (await speak(player.name, lang)) return true
     return run !== generation || playClip(`player-${index(id) + 1}`)
   }
 
@@ -220,10 +233,10 @@ export function createAnnouncer(players: Player[], options: Pick<SavedData, 'qui
   }
 
   const task = (i: number) => async () => {
-    const custom = options.customTasks[i - tasks.length]
+    const custom = options.customTasks[i - TASKS[lang].length]
     if (custom === undefined) return playClip(`tasks/${i}`)
     const run = generation
-    if (await speak(custom)) return true
+    if (await speak(custom, lang)) return true
     return run !== generation || playClip('custom')
   }
 
@@ -249,9 +262,13 @@ export function createAnnouncer(players: Player[], options: Pick<SavedData, 'qui
     turn: (turn) => sequence(...instruction(turn)),
     out: (id) => sequence(name(id), clip('out'), quip('fall')),
     end: (id) => {
-      const extra = special()
-      if (id) return sequence(clip(extra === 'tournament' ? extra : 'winner'), name(id), quip('win'))
-      return sequence(clip('solo-end'), extra === 'record' ? clip(extra) : quip('fall'))
+      const extra = ending.special()
+      const fanfare = async () => {
+        if (id || extra) await wait(ending.fanfare())
+        return true
+      }
+      if (id) return sequence(fanfare, clip(extra === 'tournament' ? extra : 'winner'), name(id), quip('win'))
+      return sequence(fanfare, clip('solo-end'), extra === 'record' ? clip(extra) : quip('fall'))
     },
     stop: stopVoice,
   }

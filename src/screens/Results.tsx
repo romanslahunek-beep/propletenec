@@ -2,6 +2,7 @@ import type { Game } from '../game/engine'
 import { formatTime } from '../game/records'
 import { champion, table, type Score } from '../game/tournament'
 import type { Player } from '../storage'
+import { useTexts } from '../texts'
 import { BackButton } from './BackButton'
 import { Confetti } from './Confetti'
 
@@ -20,6 +21,7 @@ interface Props {
 }
 
 export function Results({ game, playedMs, players, outcome, onAgain, onHome }: Props) {
+  const t = useTexts()
   const solo = outcome?.mode === 'solo' ? outcome : null
   const tournament = outcome?.mode === 'tournament' ? outcome : null
   const winner = players.find((p) => p.id === game.winnerId)
@@ -32,9 +34,9 @@ export function Results({ game, playedMs, players, outcome, onAgain, onHome }: P
       <main className="scroll">
         <div className="big-avatar">{(winner ?? players[0]!).avatar}</div>
         <h1>
-          {winner ? <><small>{over ? 'Turnaj vyhrává' : 'Vyhrává'}</small> {winner.name}!</> : solo?.best ? 'Nový rekord!' : 'Konec hry!'}
+          {winner ? <><small>{over ? t.tournamentWinner : t.winner}</small> {winner.name}!</> : solo?.best ? t.newRecord : t.gameOver}
         </h1>
-        <p>{solo && `Čas: ${formatTime(playedMs)}, `}{solo ? 'tahů' : 'Počet tahů'}: {game.turns}</p>
+        <p>{solo ? t.soloResult(formatTime(playedMs), game.turns) : t.turnCount(game.turns)}</p>
         {tournament && (
           <ol className="ranking">
             {table(tournament.score).map(({ id, wins }) => {
@@ -43,7 +45,7 @@ export function Results({ game, playedMs, players, outcome, onAgain, onHome }: P
                 <li key={id}>
                   <b>{p.avatar}</b>
                   <span><strong>{p.name}</strong></span>
-                  <output>{wins} z {tournament.target}</output>
+                  <output>{t.winsOf(wins, tournament.target)}</output>
                 </li>
               )
             })}
@@ -51,8 +53,8 @@ export function Results({ game, playedMs, players, outcome, onAgain, onHome }: P
         )}
       </main>
       <footer className="dock">
-        <button className="primary" onClick={onAgain}>{over ? 'Nový turnaj' : tournament ? 'Další kolo' : 'Hrát znovu'}</button>
-        <button className="secondary" onClick={onHome}>Změnit hráče</button>
+        <button className="primary" onClick={onAgain}>{over ? t.newTournament : tournament ? t.nextRound : t.again}</button>
+        <button className="secondary" onClick={onHome}>{t.changePlayers}</button>
       </footer>
     </div>
   )

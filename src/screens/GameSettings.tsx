@@ -1,23 +1,12 @@
-import { useState, type FormEvent } from 'react'
-import type { Special } from '../game/engine'
-import tasks from '../game/tasks.json'
-import { MIN_PAUSE, MAX_WINS, MIN_WINS, TASK_LENGTH, type Frequency, type SavedData } from '../storage'
+import { useEffect, useState, type FormEvent } from 'react'
+import { microphoneWorks, recognitionClass } from '../audio/commands'
+import { previewEffect, previewMusic, stopPreview } from '../audio/music'
+import { unlock } from '../audio/voice'
+import { SPECIALS } from '../game/engine'
+import { FREQUENCY, MAX_WINS, MIN_PAUSE, MIN_VOLUME, MIN_WINS, TASK_LENGTH, type Frequency, type SavedData } from '../storage'
+import { TASKS, useTexts } from '../texts'
 import { BackButton } from './BackButton'
 import { Switch } from './Switch'
-
-const SPECIAL_TEXT: [Special, string, string][] = [
-  ['air', 'Do vzduchu', 'Zvedni ruku nebo nohu a drž ji nahoře až do svého dalšího tahu.'],
-  ['task', 'Bláznivé úkoly', 'Zazpívej, řekni vtip nebo zabuč jako kráva. Ruce i nohy zůstávají na místě.'],
-  ['vanish', 'Mizející barva', 'Na tři tahy se barva nelosuje a nikdo se na ni nesmí nově postavit. Kdo na ní je, zůstává.'],
-  ['joker', 'Žolík', 'Hlas řekne jen ruku nebo nohu, barvu si vybereš.'],
-  ['swap', 'Výměna míst', 'Dva hráči si vymění místo a dostanou dvojnásobný čas.'],
-]
-
-const FREQUENCY_TEXT: [Frequency, string][] = [
-  ['rare', 'Občas'],
-  ['normal', 'Akorát'],
-  ['often', 'Často'],
-]
 
 interface Props {
   data: SavedData
@@ -26,9 +15,37 @@ interface Props {
 }
 
 export function GameSettings({ data, onChange, onBack }: Props) {
+  const t = useTexts()
   const [task, setTask] = useState('')
   const { specials, frequency, customTasks, quips, speedUp, kids, tournament } = data
   const alone = data.selectedIds.length === 1
+
+  const [microphone, setMicrophone] = useState<'idle' | 'asking' | 'denied'>('idle')
+  useEffect(() => stopPreview, [])
+
+  /** Ukázka zazní hned při změně, ať je co nastavovat. */
+  const setMusicOn = (on: boolean) => {
+    unlock()
+    if (on) previewMusic(data.musicVolume)
+    else stopPreview()
+    onChange({ music: on, ...(on && { commands: false }) })
+  }
+  const setEffectsOn = (on: boolean) => {
+    unlock()
+    if (on) previewEffect(data.effectsVolume)
+    onChange({ effects: on })
+  }
+
+  const setCommandsOn = async (on: boolean) => {
+    setMicrophone('idle')
+    if (!on) return onChange({ commands: false })
+    unlock()
+    stopPreview()
+    setMicrophone('asking')
+    const works = await microphoneWorks(data.lang)
+    setMicrophone(works ? 'idle' : 'denied')
+    if (works) onChange({ commands: true, music: false })
+  }
 
   const addTask = (e: FormEvent) => {
     e.preventDefault()
@@ -41,115 +58,151 @@ export function GameSettings({ data, onChange, onBack }: Props) {
     <div className="page">
       <main className="scroll">
         <BackButton onClick={onBack} />
-        <h1>Nastavení hry</h1>
+        <h1>{t.settings}</h1>
 
         <section className="switches">
-          <h2>Režimy</h2>
+          <h2>{t.modes}</h2>
           <Switch
-            title="Zrychlování"
-            text="Pauza se každým tahem trochu zkrátí. Nejde spojit s dětským režimem."
+            text={t.speedUp}
             on={speedUp}
             onToggle={(on) => onChange({ speedUp: on, ...(on && { kids: false }) })}
           />
           {speedUp && (
             <label className="range">
-              <span>Nejkratší pauza <output>{Math.min(data.minPauseSeconds, data.pauseSeconds)} s</output></span>
+              <span>{t.shortestPause} <output>{Math.min(data.minPauseSeconds, data.pauseSeconds)} s</output></span>
               <input type="range" min={MIN_PAUSE} max={data.pauseSeconds} value={Math.min(data.minPauseSeconds, data.pauseSeconds)} onChange={(e) => onChange({ minPauseSeconds: Number(e.target.value) })} />
             </label>
           )}
           <Switch
-            title="Dětský režim"
-            text="O polovinu delší pauzy, dětské úkoly a nikdo se nemusí natáhnout od zelené až na červenou. Nejde spojit se zrychlováním."
+            text={t.kids}
             on={kids}
             onToggle={(on) => onChange({ kids: on, ...(on && { speedUp: false }) })}
           />
           <Switch
-            title="Sólo výzva"
-            text="Když hraje jeden hráč, měří se čas a tahy a ukládá rekord."
+            text={t.solo}
             on={data.soloChallenge}
             onToggle={(on) => onChange({ soloChallenge: on })}
           />
-          {data.soloChallenge && !alone && <p className="hint">Teď se nepoužije, vybraný musí být právě jeden hráč.</p>}
+          {data.soloChallenge && !alone && <p className="hint">{t.soloUnused}</p>}
           <Switch
-            title="Turnaj"
-            text="Hraje se víc kol, dokud někdo nenasbírá zvolený počet výher. Pro dva a víc hráčů."
+            text={t.tournament}
             on={tournament}
             onToggle={(on) => onChange({ tournament: on })}
           />
           {tournament && (
             <label className="range">
-              <span>Výher k vítězství <output>{data.tournamentWins}</output></span>
+              <span>{t.winsNeeded} <output>{data.tournamentWins}</output></span>
               <input type="range" min={MIN_WINS} max={MAX_WINS} value={data.tournamentWins} onChange={(e) => onChange({ tournamentWins: Number(e.target.value) })} />
             </label>
           )}
-          {tournament && alone && <p className="hint">Teď se nepoužije, turnaj potřebuje aspoň dva hráče.</p>}
+          {tournament && alone && <p className="hint">{t.tournamentUnused}</p>}
         </section>
 
         <section className="switches">
-          <h2>Speciální tahy</h2>
-          {SPECIAL_TEXT.map(([id, title, text]) => (
+          <h2>{t.specials}</h2>
+          {SPECIALS.map((id) => (
             <Switch
               key={id}
-              title={title}
-              text={text}
+              text={t.special[id]}
               on={specials.includes(id)}
               onToggle={(on) => onChange({ specials: on ? [...specials, id] : specials.filter((s) => s !== id) })}
             />
           ))}
-          {specials.includes('swap') && kids && <p className="hint">V dětském režimu se výměna míst nelosuje.</p>}
+          {specials.includes('swap') && kids && <p className="hint">{t.swapKids}</p>}
           {specials.includes('swap') && !kids && data.selectedIds.length < 2 && (
-            <p className="hint">Výměna míst potřebuje aspoň dva hráče. V sólo hře se nelosuje.</p>
+            <p className="hint">{t.swapAlone}</p>
           )}
         </section>
 
         <section>
-          <h2>Jak často</h2>
+          <h2>{t.howOften}</h2>
           <div className="voices">
-            {FREQUENCY_TEXT.map(([id, label]) => (
+            {(Object.keys(FREQUENCY) as Frequency[]).map((id) => (
               <button key={id} disabled={specials.length === 0} aria-pressed={frequency === id} onClick={() => onChange({ frequency: id })}>
-                {label}
+                {t.frequency[id]}
               </button>
             ))}
           </div>
           <p className="hint">
-            {specials.length === 0 ? 'Zapni aspoň jeden speciální tah.' : 'Platí pro všechny zapnuté tahy. První kolo je vždy obyčejné.'}
+            {specials.length === 0 ? t.noSpecials : t.someSpecials}
           </p>
         </section>
 
         <section className="switches">
+          <h2>{t.sounds}</h2>
+          <Switch text={t.music} on={data.music} onToggle={setMusicOn} />
+          {data.music && (
+            <Volume label={t.musicVolume} value={data.musicVolume} onChange={(musicVolume) => onChange({ musicVolume })} onPreview={previewMusic} />
+          )}
+          <Switch text={t.effects} on={data.effects} onToggle={setEffectsOn} />
+          {data.effects && (
+            <Volume label={t.effectsVolume} value={data.effectsVolume} onChange={(effectsVolume) => onChange({ effectsVolume })} onPreview={previewEffect} />
+          )}
           <Switch
-            title="Vtipné hlášky"
-            text="Hlas občas přihodí poznámku po tahu, po pádu a na konci hry."
+            text={t.quips}
             on={quips}
             onToggle={(on) => onChange({ quips: on })}
           />
         </section>
 
+        <section className="switches">
+          <h2>{t.commands}</h2>
+          {recognitionClass() ? (
+            <>
+              <Switch text={t.commandsSwitch} on={data.commands} onToggle={(on) => void setCommandsOn(on)} />
+              <p className="hint">{microphone === 'asking' ? t.asking : microphone === 'denied' ? t.commandsDenied : t.commandsHelp}</p>
+            </>
+          ) : (
+            <p className="hint">{t.commandsMissing}</p>
+          )}
+        </section>
+
         {specials.includes('task') && (
           <section>
-            <h2>Vlastní úkoly</h2>
+            <h2>{t.customTasks}</h2>
             {customTasks.length > 0 && (
               <ul className="tasks">
-                {customTasks.map((t, i) => (
-                  <li key={`${i}-${t}`}>
-                    <span>{t}</span>
-                    <button className="danger" aria-label={`Smazat úkol: ${t}`} onClick={() => onChange({ customTasks: customTasks.filter((_, j) => j !== i) })}>
-                      Smazat
+                {customTasks.map((custom, i) => (
+                  <li key={`${i}-${custom}`}>
+                    <span>{custom}</span>
+                    <button className="danger" aria-label={t.deleteTask(custom)} onClick={() => onChange({ customTasks: customTasks.filter((_, j) => j !== i) })}>
+                      {t.delete}
                     </button>
                   </li>
                 ))}
               </ul>
             )}
             <form className="add" onSubmit={addTask}>
-              <input value={task} maxLength={TASK_LENGTH} placeholder="Třeba: Zapískej" aria-label="Nový úkol" autoComplete="off" enterKeyHint="done" onChange={(e) => setTask(e.target.value)} />
-              <button disabled={!task.trim()}>Přidat</button>
+              <input value={task} maxLength={TASK_LENGTH} placeholder={t.taskExample} aria-label={t.newTask} autoComplete="off" enterKeyHint="done" onChange={(e) => setTask(e.target.value)} />
+              <button disabled={!task.trim()}>{t.add}</button>
             </form>
             <p className="hint">
-              Přibalených úkolů je {tasks.length}. Vlastní čte hlas iPhonu, protože nahrané předem být nemůžou.
+              {t.customHint(TASKS[data.lang].length)}
             </p>
           </section>
         )}
       </main>
     </div>
+  )
+}
+
+interface VolumeProps {
+  label: string
+  value: number
+  onChange(value: number): void
+  onPreview(value: number): void
+}
+
+function Volume({ label, value, onChange, onPreview }: VolumeProps) {
+  /** Ukázka až po puštění posuvníku, dřív iPhone zvuk nepovolí. */
+  const preview = () => {
+    unlock()
+    onPreview(value)
+  }
+  return (
+    <label className="range">
+      <span>{label} <output>{value} %</output></span>
+      <input type="range" min={MIN_VOLUME} max={100} step={10} value={value} onPointerUp={preview} onChange={(e) => onChange(Number(e.target.value))} />
+    </label>
   )
 }

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { Ears, type Command, type Hearing } from './audio/commands'
+import { createSoundtrack, stopPreview } from './audio/music'
 import { createAnnouncer, loadClips, unlock } from './audio/voice'
 import { GameRunner, type RunnerState } from './game/runner'
 import { addRecord } from './game/records'
@@ -12,12 +14,22 @@ import { Records } from './screens/Records'
 import { Results, type Outcome } from './screens/Results'
 import { gameSetup, type Setup } from './setup'
 import { load, save, type Player, type SavedData } from './storage'
+import { LangContext } from './texts'
 import { allowSleep, keepAwake } from './wakeLock'
 
 type Screen = 'home' | 'game' | 'diagnostics' | 'settings' | 'records'
 
 export function App() {
   const [data, setData] = useState(load)
+  useEffect(() => void (document.documentElement.lang = data.lang), [data.lang])
+  return (
+    <LangContext value={data.lang}>
+      <Screens data={data} setData={setData} />
+    </LangContext>
+  )
+}
+
+function Screens({ data, setData }: { data: SavedData; setData(data: SavedData): void }) {
   const [saved, setSaved] = useState(true)
   const [screen, setScreen] = useState<Screen>('home')
   const [editing, setEditing] = useState<Player | null>(null)
@@ -27,7 +39,10 @@ export function App() {
   const [outcome, setOutcome] = useState<Outcome | null>(null)
   const [leaving, setLeaving] = useState(false)
   const [playing, setPlaying] = useState<Player[]>([])
+  const [hearing, setHearing] = useState<Hearing>('off')
   const runner = useRef<GameRunner | null>(null)
+  const ears = useRef<Ears | null>(null)
+  const soundtrack = useRef<ReturnType<typeof createSoundtrack> | null>(null)
 
   const latestLoad = useRef(0)
   const loadSounds = async (wanted: SavedData = data) => {
@@ -38,13 +53,15 @@ export function App() {
     return ok
   }
   // Nové jméno, hlas nebo zapnutá funkce si načte své nahrávky.
-  const needs = JSON.stringify([data.players.map((p) => p.name), data.voice, data.specials, data.quips])
+  const needs = JSON.stringify([data.players.map((p) => p.name), data.lang, data.voice, data.specials, data.quips])
   useEffect(() => void loadSounds(), [needs])
 
   // Skrytá appka nehraje. Pokračuje se ťuknutím, které zároveň obnoví zvuk.
   useEffect(() => {
     const onHide = () => {
       if (document.visibilityState !== 'hidden') return
+      stopPreview()
+      ears.current?.stop()
       const phase = runner.current?.state.phase
       if (phase === 'drawing' || phase === 'announcing' || phase === 'countdown') runner.current!.pause()
     }
@@ -87,14 +104,30 @@ export function App() {
     const setup = gameSetup(data)
     let result: Outcome | null = null
     runner.current?.dispose()
+    ears.current?.stop()
+    const sounds = createSoundtrack(data)
+    const obey = (command: Command) => {
+      if (command === 'next') r.next()
+      else if (command === 'repeat') r.repeat()
+      else if (command === 'pause') r.pause()
+      else if (command === 'resume') r.resume()
+      else r.chooseFallen()
+    }
+    const listener = data.commands ? new Ears(data.lang, obey, setHearing) : null
     const r = new GameRunner(
       players.map((p) => p.id),
       setup.pace,
-      createAnnouncer(players, data, () => {
-        if (result?.mode === 'solo') return result.best ? 'record' : null
-        return result && champion(result.score, result.target) ? 'tournament' : null
+      createAnnouncer(players, data, {
+        special: () => {
+          if (result?.mode === 'solo') return result.best ? 'record' : null
+          return result && champion(result.score, result.target) ? 'tournament' : null
+        },
+        fanfare: sounds.fanfare,
       }),
       (state) => {
+        // Mikrofon se musí vypnout dřív, než začne mluvit hlas.
+        listener?.follow(state.phase, state.soundOk)
+        sounds.follow(state)
         setGame(state)
         if (state.phase !== 'finished') return
         allowSleep()
@@ -104,6 +137,9 @@ export function App() {
       setup.rules,
     )
     runner.current = r
+    ears.current = listener
+    soundtrack.current = sounds
+    setHearing('off')
     setPlaying(players)
     setMode(setup.mode)
     setOutcome(null)
@@ -116,6 +152,9 @@ export function App() {
     setLeaving(false)
     runner.current?.dispose()
     runner.current = null
+    ears.current?.stop()
+    ears.current = null
+    soundtrack.current?.stop()
     allowSleep()
     setGame(null)
     setScreen('home')
@@ -153,10 +192,10 @@ export function App() {
     return game.phase === 'finished' ? (
       <Results game={game.game} playedMs={game.playedMs} players={playing} outcome={outcome} onAgain={startGame} onHome={goHome} />
     ) : (
-      <GameScreen state={game} players={playing} runner={runner.current} customTasks={data.customTasks} timed={mode === 'solo'} leaving={leaving} onBack={back} onQuit={goHome} />
+      <GameScreen state={game} players={playing} runner={runner.current} customTasks={data.customTasks} timed={mode === 'solo'} leaving={leaving} hearing={hearing} onBack={back} onQuit={goHome} />
     )
   }
-  if (screen === 'diagnostics') return <Diagnostics onBack={back} />
+  if (screen === 'diagnostics') return <Diagnostics lang={data.lang} onBack={back} />
   if (screen === 'settings') return <GameSettings data={data} onChange={update} onBack={back} />
   if (screen === 'records') return <Records records={data.records} onBack={back} />
   if (editing) {

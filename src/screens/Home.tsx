@@ -3,6 +3,7 @@ import { nameSlug } from '../audio/names'
 import type { VoiceId } from '../audio/voices'
 import { MAX_PLAYERS } from '../game/engine'
 import { MAX_PAUSE, MIN_PAUSE, NAME_LENGTH, newPlayer, type Player, type SavedData } from '../storage'
+import { LANGS, useTexts } from '../texts'
 import { Ribbons } from './Ribbons'
 import { SoundCheck } from './SoundCheck'
 
@@ -21,13 +22,14 @@ interface Props {
 }
 
 export function Home({ data, saved, clipsReady, onRetrySounds, onChange, onEdit, onVoice, onStart, onSettings, onRecords, onDiagnostics }: Props) {
+  const t = useTexts()
   const [name, setName] = useState('')
   const { players, selectedIds, pauseSeconds } = data
   const full = selectedIds.length >= MAX_PLAYERS
 
   const unknown = players.filter((p) => selectedIds.includes(p.id) && !nameSlug(p.name)).map((p) => p.name)
 
-  const extras = [...data.specials, data.quips, data.speedUp, data.kids, data.soloChallenge, data.tournament].filter(Boolean).length
+  const extras = [...data.specials, data.quips, data.music, data.effects, data.commands, data.speedUp, data.kids, data.soloChallenge, data.tournament].filter(Boolean).length
 
   const add = (e: FormEvent) => {
     e.preventDefault()
@@ -56,18 +58,16 @@ export function Home({ data, saved, clipsReady, onRetrySounds, onChange, onEdit,
 
         {!data.helpSeen && (
           <section className="intro">
-            <h2>Jak se hraje</h2>
+            <h2>{t.howTo}</h2>
             <ol>
-              <li>Přidej hráče a ťukni na Start.</li>
-              <li>Polož telefon k podložce, ať je vidět a slyšet. Tahy losuje a hlásí sám.</li>
-              <li>Kdo spadne, vypadává. Ťukněte na „Hráč spadl“. Poslední na podložce vyhrává.</li>
+              {t.howToSteps.map((step) => <li key={step}>{step}</li>)}
             </ol>
-            <button onClick={() => onChange({ helpSeen: true })}>Rozumím</button>
+            <button onClick={() => onChange({ helpSeen: true })}>{t.gotIt}</button>
           </section>
         )}
 
         <section>
-          <h2>Kdo dnes hraje?</h2>
+          <h2>{t.whoPlays}</h2>
           {players.length > 0 && (
             <ul className="players">
               {players.map((p) => {
@@ -79,8 +79,8 @@ export function Home({ data, saved, clipsReady, onRetrySounds, onChange, onEdit,
                       <span className="name">{p.name}</span>
                       <span className="order">{order >= 0 ? order + 1 : ''}</span>
                     </button>
-                    <button className="edit" aria-label={`Upravit: ${p.name}`} onClick={() => onEdit(p)}>
-                      Upravit
+                    <button className="edit" aria-label={t.editPlayer(p.name)} onClick={() => onEdit(p)}>
+                      {t.edit}
                     </button>
                   </li>
                 )
@@ -92,50 +92,59 @@ export function Home({ data, saved, clipsReady, onRetrySounds, onChange, onEdit,
               value={name}
               onChange={(e) => setName(e.target.value)}
               maxLength={NAME_LENGTH}
-              placeholder="Jméno hráče"
-              aria-label="Jméno nového hráče"
+              placeholder={t.playerName}
+              aria-label={t.newPlayerName}
               autoComplete="off"
               autoCorrect="off"
               enterKeyHint="done"
             />
-            <button disabled={!name.trim()}>Přidat</button>
+            <button disabled={!name.trim()}>{t.add}</button>
           </form>
           {unknown.length > 0 && (
             <p className="hint">
-              Přečte hlas iPhonu, protože nejsou nahraná: {unknown.join(', ')}.
+              {t.unknownNames(unknown.join(', '))}
             </p>
           )}
-          {full && <p className="hint">Hrát může nejvýš {MAX_PLAYERS} hráčů.</p>}
-          {!saved && <p className="hint">Telefon odmítl hráče uložit, po zavření appky zmizí.</p>}
+          {full && <p className="hint">{t.maxPlayers(MAX_PLAYERS)}</p>}
+          {!saved && <p className="hint">{t.notSaved}</p>}
         </section>
 
         <section>
           <h2>
-            Pauza mezi tahy <output>{pauseSeconds} s</output>
+            {t.pauseBetween} <output>{pauseSeconds} s</output>
           </h2>
           <input
             type="range"
             min={MIN_PAUSE}
             max={MAX_PAUSE}
             value={pauseSeconds}
-            aria-label="Pauza mezi tahy v sekundách"
+            aria-label={t.pauseLabel}
             onChange={(e) => onChange({ pauseSeconds: Number(e.target.value) })}
           />
         </section>
 
         <button className="card" onClick={onSettings}>
           <span>
-            <strong>Režimy a speciální tahy</strong>
-            <small>{extras === 0 ? 'Vypnuté, hraje se čistý základ' : `Zapnuté volby: ${extras}`}</small>
+            <strong>{t.settingsCard}</strong>
+            <small>{extras === 0 ? t.settingsNone : t.settingsSome(extras)}</small>
           </span>
-          <b>Nastavit</b>
+          <b>{t.open}</b>
         </button>
         {(data.soloChallenge || data.records.length > 0) && (
           <button className="card" onClick={onRecords}>
-            <strong>Rekordy</strong>
-            <b>Zobrazit</b>
+            <strong>{t.records}</strong>
+            <b>{t.show}</b>
           </button>
         )}
+
+        <section>
+          <h2>Jazyk / Language</h2>
+          <div className="voices">
+            {LANGS.map(([id, label]) => (
+              <button key={id} lang={id} aria-pressed={data.lang === id} onClick={() => onChange({ lang: id })}>{label}</button>
+            ))}
+          </div>
+        </section>
 
         <SoundCheck
           ready={clipsReady === true}
@@ -143,19 +152,19 @@ export function Home({ data, saved, clipsReady, onRetrySounds, onChange, onEdit,
           onVoice={onVoice}
         />
         <button className="link" onClick={onDiagnostics}>
-          Kontrola telefonu a test povelů hlasem
+          {t.phoneCheckLink}
         </button>
       </main>
 
       <footer className="dock">
         {clipsReady === false ? (
           <>
-            <p className="hint">Nahrávky se nestáhly. Zkontroluj internet.</p>
-            <button className="primary" onClick={onRetrySounds}>Zkusit znovu</button>
+            <p className="hint">{t.clipsFailed}</p>
+            <button className="primary" onClick={onRetrySounds}>{t.retry}</button>
           </>
         ) : (
           <button className="primary" disabled={selectedIds.length === 0 || !clipsReady} onClick={onStart}>
-            {!clipsReady ? 'Připravuji zvuk…' : selectedIds.length === 0 ? 'Přidej hráče' : 'Start'}
+            {!clipsReady ? t.preparing : selectedIds.length === 0 ? t.addPlayer : t.start}
           </button>
         )}
       </footer>

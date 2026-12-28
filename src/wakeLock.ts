@@ -4,7 +4,8 @@ import { iosVersion, isStandalone } from './device'
 let wanted = false
 let lock: WakeLockSentinel | null = null
 let video: HTMLVideoElement | null = null
-export let wakeStatus = 'vypnuto'
+export type WakeStatus = 'off' | 'native' | 'video' | 'failed'
+export let wakeStatus: WakeStatus = 'off'
 
 /** V appce z plochy funguje Wake Lock až od iOS 18.4, dřív se jen tváří, že ano. */
 function nativeWorks() {
@@ -20,7 +21,7 @@ async function request() {
       const granted = await navigator.wakeLock.request('screen')
       if (!wanted) return void granted.release()
       lock = granted
-      wakeStatus = 'Wake Lock'
+      wakeStatus = 'native'
       return
     } catch {
       // Systém odmítl (třeba úsporný režim), zkusíme video.
@@ -43,9 +44,9 @@ async function playVideo() {
   }
   try {
     await video.play()
-    wakeStatus = 'náhradní video'
+    wakeStatus = 'video'
   } catch {
-    wakeStatus = 'nefunguje'
+    wakeStatus = 'failed'
   }
 }
 
@@ -60,7 +61,7 @@ export function allowSleep() {
   void lock?.release()
   lock = null
   video?.pause()
-  wakeStatus = 'vypnuto'
+  wakeStatus = 'off'
 }
 
 document.addEventListener('visibilitychange', () => void request())
