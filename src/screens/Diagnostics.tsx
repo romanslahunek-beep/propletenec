@@ -64,7 +64,8 @@ export function Diagnostics({ lang, onBack }: { lang: Lang; onBack(): void }) {
     t.silentFact(audio.session),
     `${t.awakeFact} ${t.awake[wakeStatus]}${awakeSince ? ` (${Math.floor((Date.now() - awakeSince) / 1000)} s)` : ''}`,
     t.commandsFact(recognitionClass() !== undefined),
-    t.offlineFact(offlineProgress),
+    // Bez service workeru by se appka bez internetu neotevřela, i kdyby nahrávky byly stažené.
+    t.offlineFact(navigator.serviceWorker?.controller ? offlineProgress : null),
     `${t.versionFact} ${__BUILD__}`,
   ]
 
