@@ -1,4 +1,4 @@
-"""Vyrobí nahrávky pokynů a jmen všemi hlasy appky modelem Supertonic 3.
+"""Vyrobí české a anglické nahrávky všemi hlasy appky modelem Supertonic 3.
 
 Použití: python scripts/make_voice.py M1 F1 ...   (z kořene projektu)
 Potřebuje: pip install supertonic imageio-ffmpeg faster-whisper
@@ -68,6 +68,33 @@ def slug(name: str) -> str:
 for name in read("src/audio/names.json"):
     CLIPS[f"names/{slug(name)}"] = f"{name}!"
 
+# Angličtina má stejné názvy souborů. Jména používá česká, protože je říká stejný hlas.
+EN_LIMBS = {"lh": "Left hand", "rh": "Right hand", "lf": "Left foot", "rf": "Right foot"}
+EN = {f"{l}-{c}": f"{t} on {c}." for l, t in EN_LIMBS.items() for c in COLORS}
+EN |= {f"player-{i}": f"Player {w}." for i, w in enumerate(["one", "two", "three", "four", "five", "six"], 1)}
+EN |= {
+    "start": "The game begins!",
+    "out": "is out of the game.",
+    "winner": "Game over! The winner is",
+    "solo-end": "Game over!",
+    "test": "The sound works. Let's play!",
+    "listen": "Speak now.",
+    "swap": "Swap places!",
+    "and": "and",
+    "tournament": "The tournament is over! The champion is",
+    "record": "A new record!",
+    "custom": "Read your task on the screen.",
+}
+EN |= {f"{l}-air": f"{t} in the air!" for l, t in EN_LIMBS.items()}
+EN |= {f"{l}-joker": f"{t} on any color you like." for l, t in EN_LIMBS.items()}
+EN |= {f"vanish-{c}": f"{c.capitalize()} is gone for three turns! If you are on it, stay there." for c in COLORS}
+EN |= {f"tasks/{i}": text for i, text in enumerate(read("src/game/tasks.en.json"))}
+EN |= {
+    f"quips/{kind}-{i}": text
+    for kind, texts in read("src/audio/quips.en.json").items()
+    for i, text in enumerate(texts)
+}
+
 # Uřízne ticho na krajích, srovná a zvýrazní hlasitost, přidá krátký doběh.
 FILTER = (
     "silenceremove=start_periods=1:start_threshold=-45dB,areverse,"
@@ -85,32 +112,32 @@ def plain(text: str) -> str:
     return re.sub(r"[^a-z ]", "", slug(text)).strip()
 
 
-def heard(mp3: Path) -> str:
+def heard(mp3: Path, lang: str) -> str:
     """Přepis nahrávky, aby se poznalo vynechané nebo zkomolené slovo."""
     pcm = subprocess.run(
         [ffmpeg, "-loglevel", "error", "-i", str(mp3), "-f", "s16le", "-ar", "16000", "-ac", "1", "-"],
         check=True, capture_output=True,
     ).stdout
     audio = np.frombuffer(pcm, np.int16).astype(np.float32) / 32768
-    segments, _ = listener.transcribe(audio, language="cs", beam_size=3)
+    segments, _ = listener.transcribe(audio, language=lang, beam_size=3)
     return " ".join(s.text.strip() for s in segments)
 
 
-def make(text: str, style, target: Path):
+def make(text: str, style, target: Path, lang: str):
     """Zkusí to až čtyřikrát a nechá nejsrozumitelnější pokus."""
     target.parent.mkdir(parents=True, exist_ok=True)
     best = (-1.0, "")
     with tempfile.TemporaryDirectory() as tmp:
         for i in range(4):
             wav, mp3 = Path(tmp) / f"{i}.wav", Path(tmp) / f"{i}.mp3"
-            audio, _ = tts.synthesize(text, voice_style=style, lang="cs", total_steps=10, speed=1.0)
+            audio, _ = tts.synthesize(text, voice_style=style, lang=lang, total_steps=10, speed=1.0)
             tts.save_audio(audio, str(wav))
             subprocess.run(
                 [ffmpeg, "-y", "-loglevel", "error", "-i", str(wav), "-af", FILTER,
                  "-ar", "44100", "-ac", "1", "-b:a", "64k", str(mp3)],
                 check=True,
             )
-            transcript = heard(mp3)
+            transcript = heard(mp3, lang)
             score = SequenceMatcher(None, plain(text), plain(transcript)).ratio()
             if score > best[0]:
                 best = (score, transcript)
@@ -122,17 +149,18 @@ def make(text: str, style, target: Path):
 
 for voice in sys.argv[1:]:
     style = tts.get_voice_style(voice_name=voice)
-    out = Path("public/audio/cs") / voice
-    # Hotové nahrávky nechá být. Po změně textu starý soubor nejdřív smaž.
-    todo = {n: t for n, t in CLIPS.items() if not (out / f"{n}.mp3").exists()}
-    results = {n: make(t, style, out / f"{n}.mp3") for n, t in todo.items()}
-    for kind, chosen in (
-        ("pokyny", [n for n in todo if not n.startswith("names/")]),
-        ("jména", [n for n in todo if n.startswith("names/")]),
-    ):
-        if not chosen:
-            continue
-        scores = [results[n][0] for n in chosen]
-        print(f"SKÓRE {voice} {kind}: {np.mean(scores):.3f}, nejhorší:")
-        for n in sorted(chosen, key=lambda n: results[n][0])[:8]:
-            print(f"   {results[n][0]:.2f} {CLIPS[n]} -> {results[n][1]}")
+    for lang, clips in (("cs", CLIPS), ("en", EN)):
+        out = Path("public/audio") / lang / voice
+        # Hotové nahrávky nechá být. Po změně textu starý soubor nejdřív smaž.
+        todo = {n: t for n, t in clips.items() if not (out / f"{n}.mp3").exists()}
+        results = {n: make(t, style, out / f"{n}.mp3", lang) for n, t in todo.items()}
+        for kind, chosen in (
+            ("pokyny", [n for n in todo if not n.startswith("names/")]),
+            ("jména", [n for n in todo if n.startswith("names/")]),
+        ):
+            if not chosen:
+                continue
+            scores = [results[n][0] for n in chosen]
+            print(f"SKÓRE {voice} {lang} {kind}: {np.mean(scores):.3f}, nejhorší:")
+            for n in sorted(chosen, key=lambda n: results[n][0])[:8]:
+                print(f"   {results[n][0]:.2f} {clips[n]} -> {results[n][1]}")

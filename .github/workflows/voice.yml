@@ -23,5 +23,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.voice }}
-          path: public/audio/cs/${{ matrix.voice }}
+          path: public/audio/*/${{ matrix.voice }}
           retention-days: 7
