@@ -1,0 +1,27 @@
+name: Výroba hlasu
+# Spustí se jen pushem do větve hlasy, nahrávky pak jsou ke stažení u běhu.
+on:
+  push:
+    branches: [hlasy]
+permissions:
+  contents: read
+jobs:
+  voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        voice: [F1, F2, F3, F4, F5, M1, M2, M3, M4, M5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q supertonic imageio-ffmpeg faster-whisper
+      - run: python scripts/make_voice.py ${{ matrix.voice }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.voice }}
+          path: public/audio/cs/${{ matrix.voice }}
+          retention-days: 7
