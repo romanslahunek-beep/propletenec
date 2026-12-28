@@ -9,6 +9,13 @@ Běží celá v telefonu, bez serveru a přihlášení.
 
 Každý push do větve `main` projde testy a nasadí se na GitHub Pages.
 
+## Offline a aktualizace
+
+`src/sw.js` uloží appku do telefonu, nahrávky zvoleného hlasu stahuje na pozadí `src/offline.ts`.
+Nová verze se použije jen na úvodní obrazovce. Když přepíšeš existující nahrávku, zvyš číslo v `src/audioCache.ts`.
+
+QR kódy: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT) a [jsQR](https://github.com/cozmo/jsQR) (Apache-2.0).
+
 ## Hlas
 
 Hlasy jsou vytvořené počítačem.

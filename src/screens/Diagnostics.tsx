@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { listenOnce, matchCommand, recognitionClass, type Command } from '../audio/commands'
 import { audioInfo, playClip, setAudioSession, stopVoice, unlock } from '../audio/voice'
 import { isStandalone } from '../device'
+import { offlineProgress } from '../offline'
 import { useTexts, type Lang } from '../texts'
 import { BackButton } from './BackButton'
 import { allowSleep, keepAwake, wakeStatus } from '../wakeLock'
@@ -63,6 +64,7 @@ export function Diagnostics({ lang, onBack }: { lang: Lang; onBack(): void }) {
     t.silentFact(audio.session),
     `${t.awakeFact} ${t.awake[wakeStatus]}${awakeSince ? ` (${Math.floor((Date.now() - awakeSince) / 1000)} s)` : ''}`,
     t.commandsFact(recognitionClass() !== undefined),
+    t.offlineFact(offlineProgress),
     `${t.versionFact} ${__BUILD__}`,
   ]
 

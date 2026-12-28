@@ -1,8 +1,14 @@
 /** Které nahrávky appka potřebuje. Vyrábí je scripts/make_voice.py pod stejnými názvy. */
 import { COLORS, LIMBS, type Special } from '../game/engine'
 import tasks from '../game/tasks.json'
+import type { Lang } from '../texts'
 import { nameSlug } from './names'
 import quips from './quips.json'
+import type { VoiceId } from './voices'
+
+/** Jména jsou nahraná jen jednou, stejný hlas je řekne i v anglické hře. */
+export const audioUrl = (lang: Lang, voice: VoiceId, id: string) =>
+  `./audio/${id.startsWith('names/') ? 'cs' : lang}/${voice}/${id}.mp3`
 
 /** Nahrávky potřebné v každé hře. */
 export const CLIPS = [

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { nameSlug } from '../audio/names'
 import type { VoiceId } from '../audio/voices'
+import { isPhone, isStandalone } from '../device'
 import { MAX_PLAYERS } from '../game/engine'
 import { MAX_PAUSE, MIN_PAUSE, NAME_LENGTH, newPlayer, type Player, type SavedData } from '../storage'
 import { LANGS, useTexts } from '../texts'
@@ -18,10 +19,12 @@ interface Props {
   onStart(): void
   onSettings(): void
   onRecords(): void
+  onTransfer(): void
+  onInstall(): void
   onDiagnostics(): void
 }
 
-export function Home({ data, saved, clipsReady, onRetrySounds, onChange, onEdit, onVoice, onStart, onSettings, onRecords, onDiagnostics }: Props) {
+export function Home({ data, saved, clipsReady, onRetrySounds, onChange, onEdit, onVoice, onStart, onSettings, onRecords, onTransfer, onInstall, onDiagnostics }: Props) {
   const t = useTexts()
   const [name, setName] = useState('')
   const { players, selectedIds, pauseSeconds } = data
@@ -55,6 +58,16 @@ export function Home({ data, saved, clipsReady, onRetrySounds, onChange, onEdit,
           <Ribbons />
           <h1>Propletenec</h1>
         </header>
+
+        {isPhone() && !isStandalone() && (
+          <button className="card" onClick={onInstall}>
+            <span>
+              <strong>{t.install}</strong>
+              <small>{t.installWhy}</small>
+            </span>
+            <b>{t.how}</b>
+          </button>
+        )}
 
         {!data.helpSeen && (
           <section className="intro">
@@ -136,6 +149,14 @@ export function Home({ data, saved, clipsReady, onRetrySounds, onChange, onEdit,
             <b>{t.show}</b>
           </button>
         )}
+
+        <button className="card" onClick={onTransfer}>
+          <span>
+            <strong>{t.transfer}</strong>
+            <small>{t.transferWhy}</small>
+          </span>
+          <b>{t.show}</b>
+        </button>
 
         <section>
           <h2>Jazyk / Language</h2>

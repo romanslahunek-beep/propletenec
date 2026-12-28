@@ -12,12 +12,19 @@ import { Home } from './screens/Home'
 import { PlayerEditor } from './screens/PlayerEditor'
 import { Records } from './screens/Records'
 import { Results, type Outcome } from './screens/Results'
+import { Install } from './screens/Install'
+import { Transfer } from './screens/Transfer'
+import { setIdle, storeVoice } from './offline'
 import { gameSetup, type Setup } from './setup'
 import { load, save, type Player, type SavedData } from './storage'
 import { LangContext } from './texts'
 import { allowSleep, keepAwake } from './wakeLock'
 
-type Screen = 'home' | 'game' | 'diagnostics' | 'settings' | 'records'
+type Screen = 'home' | 'game' | 'diagnostics' | 'settings' | 'records' | 'transfer' | 'install'
+
+/** Hráči poslaní odkazem z druhého telefonu. Z adresy zmizí, aby se nenabízeli znovu. */
+const link = location.hash.startsWith('#p=') ? location.href : null
+if (link) history.replaceState(null, '', location.pathname)
 
 export function App() {
   const [data, setData] = useState(load)
@@ -31,7 +38,8 @@ export function App() {
 
 function Screens({ data, setData }: { data: SavedData; setData(data: SavedData): void }) {
   const [saved, setSaved] = useState(true)
-  const [screen, setScreen] = useState<Screen>('home')
+  const [screen, setScreen] = useState<Screen>(link ? 'transfer' : 'home')
+  const [received, setReceived] = useState(link)
   const [editing, setEditing] = useState<Player | null>(null)
   const [clipsReady, setClipsReady] = useState<boolean | null>(null)
   const [game, setGame] = useState<RunnerState | null>(null)
@@ -55,6 +63,10 @@ function Screens({ data, setData }: { data: SavedData; setData(data: SavedData):
   // Nové jméno, hlas nebo zapnutá funkce si načte své nahrávky.
   const needs = JSON.stringify([data.players.map((p) => p.name), data.lang, data.voice, data.specials, data.quips])
   useEffect(() => void loadSounds(), [needs])
+  // Až je hra připravená, dostáhne se zbytek hlasu pro hraní bez internetu.
+  useEffect(() => {
+    if (clipsReady) void storeVoice(data.lang, data.voice)
+  }, [clipsReady, data.lang, data.voice])
 
   // Skrytá appka nehraje. Pokračuje se ťuknutím, které zároveň obnoví zvuk.
   useEffect(() => {
@@ -167,7 +179,10 @@ function Screens({ data, setData }: { data: SavedData; setData(data: SavedData):
 
   const back = () => {
     if (place === 'editor') setEditing(null)
-    else if (place === 'diagnostics' || place === 'settings' || place === 'records') setScreen('home')
+    else if (place === 'transfer') {
+      setReceived(null)
+      setScreen('home')
+    } else if (place === 'diagnostics' || place === 'settings' || place === 'records' || place === 'install') setScreen('home')
     else if (place === 'finished') goHome()
     else if (place === 'choosing') runner.current?.resume()
     else if (place === 'leaving') setLeaving(false)
@@ -178,6 +193,8 @@ function Screens({ data, setData }: { data: SavedData; setData(data: SavedData):
   }
   const backRef = useRef(back)
   backRef.current = back
+
+  useEffect(() => setIdle(place === 'home'), [place])
 
   // Díky záznamu v historii funguje i přejetí prstem od kraje a tlačítko zpět na Androidu.
   useEffect(() => {
@@ -198,6 +215,20 @@ function Screens({ data, setData }: { data: SavedData; setData(data: SavedData):
   if (screen === 'diagnostics') return <Diagnostics lang={data.lang} onBack={back} />
   if (screen === 'settings') return <GameSettings data={data} onChange={update} onBack={back} />
   if (screen === 'records') return <Records records={data.records} onBack={back} />
+  if (screen === 'install') return <Install onBack={back} />
+  if (screen === 'transfer') {
+    return (
+      <Transfer
+        data={data}
+        link={received}
+        onImport={(change) => {
+          update(change)
+          back()
+        }}
+        onBack={back}
+      />
+    )
+  }
   if (editing) {
     return (
       <PlayerEditor
@@ -232,6 +263,8 @@ function Screens({ data, setData }: { data: SavedData; setData(data: SavedData):
       onStart={startGame}
       onSettings={() => setScreen('settings')}
       onRecords={() => setScreen('records')}
+      onTransfer={() => setScreen('transfer')}
+      onInstall={() => setScreen('install')}
       onDiagnostics={() => setScreen('diagnostics')}
     />
   )

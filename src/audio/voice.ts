@@ -6,7 +6,7 @@ import { pickFresh, type Turn } from '../game/engine'
 import type { Announcer } from '../game/runner'
 import type { Player, SavedData } from '../storage'
 import { TASKS, type Lang } from '../texts'
-import { CLIPS, extraClips } from './clips'
+import { audioUrl, CLIPS, extraClips } from './clips'
 import { nameSlug } from './names'
 import quips from './quips.json'
 
@@ -49,9 +49,7 @@ export async function loadClips(data: SavedData): Promise<boolean> {
   const decoder = new OfflineAudioContext(1, 1, 44100)
   const results = await Promise.allSettled(
     missing.map(async (id) => {
-      // Jména jsou nahraná jen jednou, stejný hlas je řekne i v anglické hře.
-      const from = id.startsWith('names/') ? `cs/${data.voice}` : wanted
-      const response = await fetch(`./audio/${from}/${id}.mp3`)
+      const response = await fetch(audioUrl(data.lang, data.voice, id))
       if (!response.ok) throw new Error(`${id}: ${response.status}`)
       const bytes = await response.arrayBuffer()
       const blob = new Blob([bytes], { type: 'audio/mpeg' })
