@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { listenOnce, matchCommand, recognitionClass, type Command } from '../audio/commands'
+import { earsLog, listenOnce, matchCommand, recognitionClass, type Command } from '../audio/commands'
 import { audioInfo, playClip, setAudioSession, stopVoice, unlock } from '../audio/voice'
 import { isStandalone } from '../device'
 import { offlineProgress } from '../offline'
@@ -70,7 +70,7 @@ export function Diagnostics({ lang, onBack }: { lang: Lang; onBack(): void }) {
   ]
 
   const copy = async () => {
-    const text = [...facts, navigator.userAgent, ...log].join('\n')
+    const text = [...facts, navigator.userAgent, ...log, ...(earsLog.length > 0 ? [t.earsLog, ...earsLog] : [])].join('\n')
     try {
       await navigator.clipboard.writeText(text)
       setCopied(t.copied)
@@ -119,6 +119,12 @@ export function Diagnostics({ lang, onBack }: { lang: Lang; onBack(): void }) {
             {t.commandTest}
           </button>
           {log.length > 0 && <ul className="facts">{log.map((l) => <li key={l}>{l}</li>)}</ul>}
+          {earsLog.length > 0 && (
+            <>
+              <p className="hint">{t.earsLog}</p>
+              <ul className="facts">{earsLog.map((l, i) => <li key={i}>{l}</li>)}</ul>
+            </>
+          )}
         </section>
       </main>
       <footer className="dock">

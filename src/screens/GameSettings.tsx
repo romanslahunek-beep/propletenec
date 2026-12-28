@@ -8,6 +8,9 @@ import { TASKS, useTexts } from '../texts'
 import { BackButton } from './BackButton'
 import { Switch } from './Switch'
 
+/** Kratší pauza na spuštění mikrofonu a vyslovení povelu nestačí. */
+const COMMAND_PAUSE = 6
+
 interface Props {
   data: SavedData
   onChange(change: Partial<SavedData>): void
@@ -151,6 +154,7 @@ export function GameSettings({ data, onChange, onBack }: Props) {
             <>
               <Switch text={t.commandsSwitch} on={data.commands} onToggle={(on) => void setCommandsOn(on)} />
               <p className="hint">{microphone === 'asking' ? t.asking : microphone === 'denied' ? t.commandsDenied : t.commandsHelp}</p>
+              {data.commands && data.pauseSeconds < COMMAND_PAUSE && <p className="notice">{t.commandsShort(data.pauseSeconds, COMMAND_PAUSE)}</p>}
             </>
           ) : (
             <p className="hint">{t.commandsMissing}</p>

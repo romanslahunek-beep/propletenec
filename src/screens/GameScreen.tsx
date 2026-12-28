@@ -18,12 +18,15 @@ interface Props {
   /** Sólo výzva ukazuje běžící čas. */
   timed: boolean
   leaving: boolean
-  hearing: Hearing
+  /** Null, když jsou povely hlasem vypnuté. */
+  hearing: Hearing | null
+  /** Co telefon právě zaslechl. */
+  heard: string
   onBack(): void
   onQuit(): void
 }
 
-export function GameScreen({ state, players, runner, customTasks, timed, leaving, hearing, onBack, onQuit }: Props) {
+export function GameScreen({ state, players, runner, customTasks, timed, leaving, hearing, heard, onBack, onQuit }: Props) {
   const t = useTexts()
   const { game, phase, remainingMs, countdownMs, playedMs, soundOk } = state
   const current = game.current
@@ -109,7 +112,7 @@ export function GameScreen({ state, players, runner, customTasks, timed, leaving
         )}
       </div>
 
-      <div className="status">
+      <div className={`status ${hearing ? 'talk' : ''}`}>
         {!soundOk ? (
           <button className="alert" onClick={tap(() => runner.repeat())}>{t.soundLost}</button>
         ) : paused ? (
@@ -121,6 +124,9 @@ export function GameScreen({ state, players, runner, customTasks, timed, leaving
           </>
         ) : (
           <p>{drawing ? t.drawing : t.listen}</p>
+        )}
+        {hearing && hearing !== 'failed' && (
+          <small>{hearing === 'off' ? t.notListening : heard ? t.heardNow(heard) : paused ? t.sayPaused : t.sayPlaying}</small>
         )}
       </div>
 

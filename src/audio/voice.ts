@@ -18,6 +18,8 @@ interface Clip {
 const clips = new Map<string, Clip>()
 let context: AudioContext | null = null
 let contextStale = false
+/** Appka byla skrytá a od té doby na ni nikdo neťukl. */
+let hiddenSinceTap = false
 let stopCurrent: (() => void) | null = null
 /** Složka načtených nahrávek, třeba „cs/F2“. */
 let folder: string | null = null
@@ -65,6 +67,7 @@ export async function loadClips(data: SavedData): Promise<boolean> {
 export function unlock() {
   setAudioSession('playback')
   speechFailures = 0
+  hiddenSinceTap = false
   if (context?.state === 'running' && !contextStale) return
   void context?.close().catch(() => {})
   context = new AudioContext()
@@ -81,12 +84,12 @@ export function unlock() {
 
 // Po hovoru, zamčení nebo přepnutí appky si při dalším ťuknutí vezmeme čerstvý zvukový výstup.
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') contextStale = true
+  if (document.visibilityState === 'hidden') contextStale = hiddenSinceTap = true
   else void context?.resume().catch(() => {})
 })
 
-/** Po skrytí appky nebo výpadku se zvuk obnoví až ťuknutím. */
-export const needsTap = () => contextStale
+/** Po skrytí appky se zvuk obnoví až ťuknutím. Zadrhnutá nahrávka sem nepatří, tu zahraje náhradní přehrávač. */
+export const needsTap = () => hiddenSinceTap
 export const audioContext = () => context
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { Ears, matchCommand, type Command, type Hearing } from './commands'
+import { Ears, earsLog, matchCommand, type Command, type Hearing } from './commands'
 import { setAudioSession } from './voice'
 
 const sound = vi.hoisted(() => ({ stale: false, session: 'playback' }))
@@ -58,6 +58,7 @@ const last = () => FakeRecognition.all.at(-1)!
 let commands: Command[]
 let hearing: Hearing[]
 let ears: Ears
+let text: string
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -67,7 +68,7 @@ beforeEach(() => {
   sound.stale = false
   commands = []
   hearing = []
-  ears = new Ears('cs', (c) => commands.push(c), (h) => hearing.push(h))
+  ears = new Ears('cs', (c) => commands.push(c), (h) => hearing.push(h), (t) => (text = t))
 })
 afterEach(() => {
   ears.stop()
@@ -96,12 +97,14 @@ it('odpočet hlásí změny pořád dokola, poslech se tím nepřerušuje', () =
 it('provede povel a jiných slov si nevšímá', async () => {
   ears.follow('countdown', true)
   last().say('ty jo to je těžký')
+  expect(text).toBe('ty jo to je těžký')
   last().onend?.()
   await vi.advanceTimersByTimeAsync(300)
   expect(FakeRecognition.all).toHaveLength(2)
   last().say('Další')
   await vi.advanceTimersByTimeAsync(0)
   expect(commands).toEqual(['next'])
+  expect(earsLog.join()).toContain('„Další“')
 })
 
 it('pokračuj platí jen v pauze', async () => {

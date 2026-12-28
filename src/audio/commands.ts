@@ -56,10 +56,12 @@ interface ListenOptions {
   limitMs?: number
   signal?: AbortSignal
   onStart?(): void
+  /** Průběžný přepis, ještě než se pozná povel. */
+  onText?(text: string): void
 }
 
 /** Jedno poslouchání s pevným limitem, protože Safari se umí zaseknout bez jakékoli události. */
-export function listenOnce(lang: Lang, { limitMs = 6000, signal, onStart }: ListenOptions = {}): Promise<Heard> {
+export function listenOnce(lang: Lang, { limitMs = 6000, signal, onStart, onText }: ListenOptions = {}): Promise<Heard> {
   const Recognizer = recognitionClass()
   if (!Recognizer) return Promise.resolve({ text: '', problem: 'telefon to neumí' })
   return new Promise((resolve) => {
@@ -91,6 +93,7 @@ export function listenOnce(lang: Lang, { limitMs = 6000, signal, onStart }: List
     }
     r.onresult = (e) => {
       text = Array.from(e.results, (alternatives) => alternatives[0]!.transcript).join(' ')
+      onText?.(text)
       if (matchCommand(text, lang)) finish(null)
     }
     r.onerror = (e) => finish(e.error)
@@ -132,6 +135,10 @@ export type Hearing = 'off' | 'on' | 'failed'
 /** Po třech marných pokusech to vzdá, aby zaseknutý mikrofon nekazil hru. */
 const MAX_FAILURES = 3
 
+/** Jak poslouchání probíhalo v poslední hře. Ukazuje ho Kontrola telefonu. */
+export let earsLog: string[] = []
+const LOG_LENGTH = 30
+
 export class Ears {
   private phase: Phase | null = null
   private listening: AbortController | null = null
@@ -142,7 +149,10 @@ export class Ears {
     private lang: Lang,
     private onCommand: (command: Command) => void,
     private onHearing: (hearing: Hearing) => void,
-  ) {}
+    private onText: (text: string) => void,
+  ) {
+    earsLog = []
+  }
 
   /** Volá se při každé změně hry, ještě než začne mluvit hlas. */
   follow(phase: Phase, soundOk: boolean) {
@@ -152,9 +162,11 @@ export class Ears {
     this.phase = phase
     this.stop()
     const allowed = ALLOWED[phase]
-    if (!allowed || this.failed || needsTap()) return
+    if (!allowed || this.failed) return
+    if (needsTap()) return this.log(`${phase}: čeká na ťuknutí`)
+    this.onText('')
     this.listening = new AbortController()
-    void this.listen(allowed, this.listening.signal)
+    void this.listen(phase, allowed, this.listening.signal)
   }
 
   /** Vrátí zvuk hlasu. Znovu poslouchat začne až s další fází hry. */
@@ -166,26 +178,33 @@ export class Ears {
     if (!this.failed) this.onHearing('off')
   }
 
+  private log(line: string) {
+    earsLog = [...earsLog, line].slice(-LOG_LENGTH)
+  }
+
   private fail() {
     if (this.failed) return
     this.failed = true
+    this.log('povely vypnuté do konce hry')
     this.stop()
     this.onHearing('failed')
   }
 
-  private async listen(allowed: Command[], signal: AbortSignal) {
+  private async listen(phase: Phase, allowed: Command[], signal: AbortSignal) {
     setAudioSession('play-and-record')
     while (!signal.aborted) {
       const since = Date.now()
-      let started = false
+      let started = 0
       const heard = await listenOnce(this.lang, {
         limitMs: 20_000,
         signal,
         onStart: () => {
-          started = true
+          started = Date.now()
           this.onHearing('on')
         },
+        onText: this.onText,
       })
+      this.log(`${phase}: ${started ? `mikrofon za ${started - since} ms` : 'mikrofon se nespustil'}, ${heard.problem ?? `„${heard.text}“`} (${Date.now() - since} ms)`)
       if (started) this.failures = 0
       // Krátké poslouchání, které přerušila hra, se za selhání nepočítá.
       else if (!signal.aborted || Date.now() - since > 3000) this.failures++
@@ -193,7 +212,8 @@ export class Ears {
       if (signal.aborted) return
       const command = matchCommand(heard.text, this.lang)
       if (command && allowed.includes(command)) return this.onCommand(command)
-      await new Promise((r) => setTimeout(r, 250))
+      // Po selhání dá Safari víc času, než mikrofon uvolní.
+      await new Promise((r) => setTimeout(r, started ? 250 : 700))
     }
   }
 }

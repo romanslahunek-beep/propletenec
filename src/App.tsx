@@ -47,7 +47,8 @@ function Screens({ data, setData }: { data: SavedData; setData(data: SavedData):
   const [outcome, setOutcome] = useState<Outcome | null>(null)
   const [leaving, setLeaving] = useState(false)
   const [playing, setPlaying] = useState<Player[]>([])
-  const [hearing, setHearing] = useState<Hearing>('off')
+  const [hearing, setHearing] = useState<Hearing | null>(null)
+  const [heard, setHeard] = useState('')
   const runner = useRef<GameRunner | null>(null)
   const ears = useRef<Ears | null>(null)
   const soundtrack = useRef<ReturnType<typeof createSoundtrack> | null>(null)
@@ -125,7 +126,7 @@ function Screens({ data, setData }: { data: SavedData; setData(data: SavedData):
       else if (command === 'resume') r.resume()
       else r.chooseFallen()
     }
-    const listener = data.commands ? new Ears(data.lang, obey, setHearing) : null
+    const listener = data.commands ? new Ears(data.lang, obey, setHearing, setHeard) : null
     const r = new GameRunner(
       players.map((p) => p.id),
       setup.pace,
@@ -151,7 +152,8 @@ function Screens({ data, setData }: { data: SavedData; setData(data: SavedData):
     runner.current = r
     ears.current = listener
     soundtrack.current = sounds
-    setHearing('off')
+    setHearing(listener && 'off')
+    setHeard('')
     setPlaying(players)
     setMode(setup.mode)
     setOutcome(null)
@@ -209,7 +211,7 @@ function Screens({ data, setData }: { data: SavedData; setData(data: SavedData):
     return game.phase === 'finished' ? (
       <Results game={game.game} playedMs={game.playedMs} players={playing} outcome={outcome} onAgain={startGame} onHome={goHome} />
     ) : (
-      <GameScreen state={game} players={playing} runner={runner.current} customTasks={data.customTasks} timed={mode === 'solo'} leaving={leaving} hearing={hearing} onBack={back} onQuit={goHome} />
+      <GameScreen state={game} players={playing} runner={runner.current} customTasks={data.customTasks} timed={mode === 'solo'} leaving={leaving} hearing={hearing} heard={heard} onBack={back} onQuit={goHome} />
     )
   }
   if (screen === 'diagnostics') return <Diagnostics lang={data.lang} onBack={back} />

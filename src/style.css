@@ -1022,6 +1022,19 @@ input[type='range'] {
   transition: transform 0.1s linear;
 }
 
+/* Řádek navíc: kdy a co říct, nebo co telefon slyší. */
+.status.talk {
+  height: 100px;
+}
+
+.status small {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Mikrofon svítí, jen když telefon opravdu poslouchá. */
 .ear {
   height: 0.75em;
@@ -1114,6 +1127,25 @@ input[type='range'] {
     height: 52px;
   }
 
+  .game .status.talk {
+    height: 82px;
+  }
+
+  .game .status.talk p {
+    font-size: 26px;
+  }
+
+  .status small {
+    flex: none;
+  }
+
+  .status small {
+    font-size: 13px;
+    line-height: 1.15;
+    text-align: center;
+    white-space: normal;
+  }
+
   .controls {
     grid-template-columns: 1fr 1fr;
     align-content: end;
@@ -1140,6 +1172,10 @@ input[type='range'] {
   .controls .fell {
     min-height: 116px;
     font-size: 32px;
+  }
+
+  .talk + .controls .fell {
+    min-height: 84px;
   }
 
   .results .scroll {
