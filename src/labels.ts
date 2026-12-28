@@ -13,3 +13,10 @@ export const COLOR_TEXT: Record<Color, string> = {
   yellow: 'žlutou',
   green: 'zelenou',
 }
+/** „Modrá mizí“ a „bez modré“. */
+export const COLOR_NAME: Record<Color, [string, string]> = {
+  red: ['červená', 'červené'],
+  blue: ['modrá', 'modré'],
+  yellow: ['žlutá', 'žluté'],
+  green: ['zelená', 'zelené'],
+}

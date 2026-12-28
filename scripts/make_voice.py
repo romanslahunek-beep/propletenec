@@ -34,6 +34,27 @@ CLIPS |= {
     "solo-end": "Konec hry!",
     "test": "Zvuk funguje. Můžeme hrát!",
     "listen": "Teď mluv.",
+    "swap": "Výměna míst!",
+    "and": "a",
+    "custom": "Úkol si přečti na displeji.",
+}
+CLIPS |= {f"{l}-air": f"{lt} do vzduchu!" for l, lt in LIMBS.items()}
+CLIPS |= {f"{l}-joker": f"{lt} na barvu, kterou si vybereš." for l, lt in LIMBS.items()}
+CLIPS |= {
+    f"vanish-{c}": f"{t} mizí na tři tahy! Kdo na ní je, zůstává."
+    for c, t in {"red": "Červená", "blue": "Modrá", "yellow": "Žlutá", "green": "Zelená"}.items()
+}
+
+
+def read(path: str):
+    return json.loads(Path(path).read_text(encoding="utf8"))
+
+
+CLIPS |= {f"tasks/{i}": text for i, text in enumerate(read("src/game/tasks.json"))}
+CLIPS |= {
+    f"quips/{kind}-{i}": text
+    for kind, texts in read("src/audio/quips.json").items()
+    for i, text in enumerate(texts)
 }
 
 
@@ -42,7 +63,7 @@ def slug(name: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", name.lower()) if not unicodedata.combining(c))
 
 
-for name in json.loads(Path("src/audio/names.json").read_text(encoding="utf8")):
+for name in read("src/audio/names.json"):
     CLIPS[f"names/{slug(name)}"] = f"{name}!"
 
 # Uřízne ticho na krajích, srovná a zvýrazní hlasitost, přidá krátký doběh.
@@ -100,11 +121,15 @@ def make(text: str, style, target: Path):
 for voice in sys.argv[1:]:
     style = tts.get_voice_style(voice_name=voice)
     out = Path("public/audio/cs") / voice
-    results = {name: make(text, style, out / f"{name}.mp3") for name, text in CLIPS.items()}
+    # Hotové nahrávky nechá být. Po změně textu starý soubor nejdřív smaž.
+    todo = {n: t for n, t in CLIPS.items() if not (out / f"{n}.mp3").exists()}
+    results = {n: make(t, style, out / f"{n}.mp3") for n, t in todo.items()}
     for kind, chosen in (
-        ("pokyny", [n for n in CLIPS if "/" not in n]),
-        ("jména", [n for n in CLIPS if "/" in n]),
+        ("pokyny", [n for n in todo if not n.startswith("names/")]),
+        ("jména", [n for n in todo if n.startswith("names/")]),
     ):
+        if not chosen:
+            continue
         scores = [results[n][0] for n in chosen]
         print(f"SKÓRE {voice} {kind}: {np.mean(scores):.3f}, nejhorší:")
         for n in sorted(chosen, key=lambda n: results[n][0])[:8]:

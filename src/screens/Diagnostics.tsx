@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { listenOnce, matchCommand, recognitionClass, type Command } from '../audio/commands'
-import { audioInfo, hasCzechSpeech, playClip, setAudioSession, stopVoice, unlock } from '../audio/voice'
+import { audioInfo, playClip, setAudioSession, stopVoice, unlock } from '../audio/voice'
 import { isStandalone } from '../device'
+import { BackButton } from './BackButton'
 import { allowSleep, keepAwake, wakeStatus } from '../wakeLock'
 
 const ROUNDS: [string, Command][] = [
@@ -60,10 +61,9 @@ export function Diagnostics({ onBack }: { onBack(): void }) {
   const audio = audioInfo()
   const facts = [
     `Spuštěno z plochy: ${isStandalone() ? 'ano' : 'ne'}`,
-    `Nahrávky: ${audio.clips}`,
+    `Hlas: ${audio.voice}, nahrávky: ${audio.clips}`,
     `Zvukový výstup: ${audio.context}`,
     `Přehrání v tichém režimu: ${audio.session ? 'telefon umí' : 'telefon neumí'}`,
-    `Český hlas na jména: ${hasCzechSpeech() ? 'ano' : 'nenalezen'}`,
     `Ochrana displeje: ${wakeStatus}${awakeSince ? ` (${Math.floor((Date.now() - awakeSince) / 1000)} s)` : ''}`,
     `Povely hlasem: ${recognitionClass() ? 'telefon nabízí' : 'telefon neumí'}`,
     `Verze: ${__BUILD__}`,
@@ -82,9 +82,11 @@ export function Diagnostics({ onBack }: { onBack(): void }) {
   return (
     <div className="page">
       <main className="scroll">
-        <button className="link back" onClick={onBack}>Zpět</button>
+        <BackButton onClick={onBack} />
         <h1>Kontrola telefonu</h1>
         <ul className="facts">{facts.map((f) => <li key={f}>{f}</li>)}</ul>
+
+        <p className="hint">Hlasy v appce vytvořil počítač (Supertonic 3).</p>
 
         <section>
           <h2>Displej</h2>

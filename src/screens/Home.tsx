@@ -1,6 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { MAX_PLAYERS } from '../game/engine'
+import { nameSlug } from '../audio/names'
+import type { VoiceId } from '../audio/voices'
+import { MAX_PLAYERS, SPECIALS } from '../game/engine'
 import { MAX_PAUSE, MIN_PAUSE, NAME_LENGTH, newPlayer, type Player, type SavedData } from '../storage'
+import { Ribbons } from './Ribbons'
 import { SoundCheck } from './SoundCheck'
 
 interface Props {
@@ -10,14 +13,20 @@ interface Props {
   onRetrySounds(): void
   onChange(change: Partial<SavedData>): void
   onEdit(player: Player): void
+  onVoice(voice: VoiceId): Promise<boolean>
   onStart(): void
+  onSettings(): void
   onDiagnostics(): void
 }
 
-export function Home({ data, saved, clipsReady, onRetrySounds, onChange, onEdit, onStart, onDiagnostics }: Props) {
+export function Home({ data, saved, clipsReady, onRetrySounds, onChange, onEdit, onVoice, onStart, onSettings, onDiagnostics }: Props) {
   const [name, setName] = useState('')
   const { players, selectedIds, pauseSeconds } = data
   const full = selectedIds.length >= MAX_PLAYERS
+
+  const unknown = players.filter((p) => selectedIds.includes(p.id) && !nameSlug(p.name)).map((p) => p.name)
+
+  const extras = data.specials.length + (data.quips ? 1 : 0)
 
   const add = (e: FormEvent) => {
     e.preventDefault()
@@ -40,7 +49,7 @@ export function Home({ data, saved, clipsReady, onRetrySounds, onChange, onEdit,
     <div className="page">
       <main className="scroll">
         <header className="brand">
-          <img src="./icon-192.png" alt="" />
+          <Ribbons />
           <h1>Propletenec</h1>
         </header>
 
@@ -90,6 +99,11 @@ export function Home({ data, saved, clipsReady, onRetrySounds, onChange, onEdit,
             />
             <button disabled={!name.trim()}>Přidat</button>
           </form>
+          {unknown.length > 0 && (
+            <p className="hint">
+              Hlas neumí: {unknown.join(', ')}. Ve hře místo toho řekne pořadí, třeba „První hráč“.
+            </p>
+          )}
           {full && <p className="hint">Hrát může nejvýš {MAX_PLAYERS} hráčů.</p>}
           {!saved && <p className="hint">Telefon odmítl hráče uložit, po zavření appky zmizí.</p>}
         </section>
@@ -108,7 +122,19 @@ export function Home({ data, saved, clipsReady, onRetrySounds, onChange, onEdit,
           />
         </section>
 
-        <SoundCheck ready={clipsReady === true} />
+        <button className="card" onClick={onSettings}>
+          <span>
+            <strong>Speciální tahy a hlášky</strong>
+            <small>{extras === 0 ? 'Vypnuté, hraje se čistý základ' : `Zapnuto: ${extras} z ${SPECIALS.length + 1}`}</small>
+          </span>
+          <b>Nastavit</b>
+        </button>
+
+        <SoundCheck
+          ready={clipsReady === true}
+          voice={data.voice}
+          onVoice={onVoice}
+        />
         <button className="link" onClick={onDiagnostics}>
           Kontrola telefonu a test povelů hlasem
         </button>

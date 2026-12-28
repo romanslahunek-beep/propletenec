@@ -1,25 +1,34 @@
 /** Průběh hry v čase: ohlásit tah, počkat, losovat dál. O vzhledu nic neví. */
-import { createGame, nextTurn, playerFell, type Game, type Move, type Random } from './engine'
+import { BASIC_RULES, createGame, nextTurn, playerFell, type Game, type Random, type Rules, type Turn } from './engine'
 
 /** Hlášení skončí (nebo vzdá pokus) samo. Vrací false, když tah nezazněl. */
 export interface Announcer {
-  turn(playerId: string, move: Move): Promise<boolean>
+  name(playerId: string): Promise<boolean>
+  turn(turn: Turn): Promise<boolean>
   start(): Promise<boolean>
   out(playerId: string): Promise<boolean>
   end(winnerId: string | null): Promise<boolean>
   stop(): void
 }
 
-export type Phase = 'announcing' | 'countdown' | 'paused' | 'choosing' | 'finished'
+/** drawing: říká se jméno a losuje se, tah ještě není vidět. */
+export type Phase = 'drawing' | 'announcing' | 'countdown' | 'paused' | 'choosing' | 'finished'
 
 export interface RunnerState {
   game: Game
   phase: Phase
   remainingMs: number
+  /** Celá délka odpočtu tohoto tahu. */
+  countdownMs: number
   soundOk: boolean
 }
 
 const TICK_MS = 100
+export const DRAW_MS = 1100
+/** Mizející barvu stačí vzít na vědomí, nikdo se nehýbe. */
+export const VANISH_PAUSE_MS = 3000
+
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 export class GameRunner {
   state: RunnerState
@@ -31,12 +40,14 @@ export class GameRunner {
     private pauseMs: number,
     private announcer: Announcer,
     private onChange: (state: RunnerState) => void,
+    rules: Rules = BASIC_RULES,
     private random: Random = Math.random,
   ) {
     this.state = {
-      game: createGame(playerIds),
+      game: createGame(playerIds, rules),
       phase: 'announcing',
       remainingMs: pauseMs,
+      countdownMs: pauseMs,
       soundOk: true,
     }
   }
@@ -51,13 +62,13 @@ export class GameRunner {
   next() {
     if (this.state.phase === 'finished') return
     this.set({ game: nextTurn(this.state.game, this.random) })
-    void this.announce()
+    void this.announce(true)
   }
 
   /** Zopakuje aktuální tah a odpočet začne znovu. */
   repeat() {
     if (this.state.phase === 'finished') return
-    if (this.state.game.current) void this.announce()
+    if (this.state.game.current) void this.announce(false)
     else this.next()
   }
 
@@ -97,15 +108,27 @@ export class GameRunner {
     this.set({ phase })
   }
 
-  private async announce() {
+  private countdownFor(turn: Turn) {
+    if (turn.kind === 'vanish') return VANISH_PAUSE_MS
+    // Při výměně se hýbou dva hráči najednou.
+    return turn.kind === 'swap' ? this.pauseMs * 2 : this.pauseMs
+  }
+
+  private async announce(draw: boolean) {
     const run = this.interrupt()
-    const { playerId, move } = this.state.game.current!
-    this.set({ phase: 'announcing', remainingMs: this.pauseMs })
-    const soundOk = await this.announcer.turn(playerId, move)
+    const { playerId, turn } = this.state.game.current!
+    const countdownMs = this.countdownFor(turn)
+    if (playerId) {
+      this.set({ phase: draw ? 'drawing' : 'announcing', remainingMs: countdownMs, countdownMs })
+      await Promise.all([this.announcer.name(playerId), draw && wait(DRAW_MS)])
+      if (run !== this.run) return
+    }
+    this.set({ phase: 'announcing', remainingMs: countdownMs, countdownMs })
+    const soundOk = await this.announcer.turn(turn)
     if (run !== this.run) return
     // Pauza se počítá až od konce hlášení.
     this.set({ phase: 'countdown', soundOk })
-    const end = Date.now() + this.pauseMs
+    const end = Date.now() + countdownMs
     const tick = () => {
       const remainingMs = Math.max(0, end - Date.now())
       if (remainingMs === 0) return this.next()

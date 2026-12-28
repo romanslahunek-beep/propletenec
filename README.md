@@ -11,6 +11,11 @@ Každý push do větve `main` projde testy a nasadí se na GitHub Pages.
 
 ## Hlas
 
-Nahrávky vyrábí `scripts/make_voice.py` programem [Piper](https://github.com/OHF-Voice/piper1-gpl)
-s hlasem [cs_CZ-jirka-medium](https://huggingface.co/rhasspy/piper-voices/blob/main/cs/cs_CZ/jirka/medium/MODEL_CARD)
-(data CC0, základní model hifi_tts_92). Ikony a záložní video vyrábí `scripts/make_media.py`.
+Hlasy jsou vytvořené počítačem.
+Pokyny i jména vyrábí `scripts/make_voice.py` modelem
+[Supertonic 3](https://huggingface.co/Supertone/supertonic-3) (licence OpenRAIL-M).
+Spouští se na GitHubu pushem do větve `hlasy`, hotové nahrávky jsou ke stažení u běhu.
+
+Nové jméno: doplň ho do `src/audio/names.json` a nech nahrávky vyrobit znovu.
+
+Ikony a záložní video vyrábí `scripts/make_media.py`.

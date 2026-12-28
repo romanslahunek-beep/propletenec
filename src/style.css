@@ -132,15 +132,42 @@ ol {
   gap: 10px;
 }
 
+/* Hlavička úvodu sahá až za výřez a kraje. */
 .brand {
-  display: flex;
-  align-items: center;
-  gap: 14px;
+  margin: calc(-1 * var(--top) - 20px) calc(-1 * var(--right) - 20px) 0 calc(-1 * var(--left) - 20px);
+  padding: calc(var(--top) + 6px) 20px 18px;
+  color: #ffffff;
+  background: #1b1435;
+  border-radius: 0 0 36px 36px;
+  overflow: hidden;
 }
 
-.brand img {
-  width: 56px;
-  border-radius: 14px;
+.brand h1 {
+  font-size: 42px;
+  letter-spacing: -0.02em;
+  text-align: center;
+}
+
+.ribbons {
+  display: block;
+  width: calc(100% + 40px);
+  height: 118px;
+  margin: 0 -20px 8px;
+  fill: none;
+}
+
+.ribbons path {
+  stroke-dasharray: 1;
+  animation: weave 1.1s cubic-bezier(0.3, 0, 0.2, 1) backwards;
+}
+
+.ribbons g:nth-child(2) path { animation-delay: 0.12s; }
+.ribbons g:nth-child(3) path { animation-delay: 0.24s; }
+.ribbons g:nth-child(4) path { animation-delay: 0.36s; }
+
+@keyframes weave {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
 }
 
 h1 {
@@ -161,6 +188,14 @@ h2 {
   color: var(--soft);
   margin: 8px 0;
   line-height: 1.4;
+}
+
+button {
+  transition: transform 0.12s;
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .primary,
@@ -191,7 +226,155 @@ h2 {
 
 .back {
   align-self: flex-start;
-  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 18px 0 12px;
+  font-size: 18px;
+  font-weight: 800;
+  border-radius: 24px;
+  background: var(--card);
+}
+
+.back svg {
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.results > .back {
+  margin: calc(var(--top) + 20px) 0 0 calc(var(--left) + 20px);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.top .back {
+  background: var(--veil);
+}
+
+.badge {
+  padding: 6px 14px;
+  font-weight: 800;
+  text-align: right;
+  border-radius: 16px;
+  color: #1b1435;
+  background: #ffffff;
+}
+
+/* Přepínače a karty */
+
+.card,
+.switch {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px;
+  text-align: left;
+  border-radius: 20px;
+  background: var(--card);
+}
+
+.card strong,
+.switch strong {
+  display: block;
+  font-size: 19px;
+}
+
+.card small,
+.switch small {
+  display: block;
+  margin-top: 3px;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--soft);
+}
+
+.card b {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.switches {
+  display: grid;
+  gap: 10px;
+}
+
+.switch i {
+  width: 56px;
+  height: 34px;
+  flex: none;
+  padding: 3px;
+  border-radius: 17px;
+  background: var(--soft);
+  transition: background 0.2s;
+}
+
+.switch i::after {
+  content: '';
+  display: block;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: transform 0.2s;
+}
+
+.switch[aria-checked='true'] i {
+  background: #1f9d55;
+}
+
+.switch[aria-checked='true'] i::after {
+  transform: translateX(22px);
+}
+
+.tasks {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.tasks li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 6px 4px 18px;
+  border-radius: 16px;
+  background: var(--card);
+}
+
+.tasks span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.voices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.voices button {
+  flex: 1 1 20%;
+  font-weight: 700;
+  border-radius: 16px;
+  background: var(--card);
+}
+
+.voices [aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .danger {
@@ -387,8 +570,72 @@ input[type='range'] {
   overflow-wrap: anywhere;
 }
 
+.results h1 small {
+  display: block;
+  font-size: 0.55em;
+}
+
 .results .big-avatar {
   background: var(--player, var(--card));
+}
+
+.won {
+  position: relative;
+  overflow: hidden;
+}
+
+.won > :not(.confetti) {
+  position: relative;
+}
+
+.won .big-avatar {
+  width: 176px;
+  height: 176px;
+  font-size: 104px;
+  animation: cheer 0.7s cubic-bezier(0.3, 1.8, 0.5, 1) backwards, bob 1.6s 0.8s ease-in-out infinite alternate;
+}
+
+.won h1 {
+  animation: pop 0.5s 0.25s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+}
+
+.confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.confetti span {
+  position: absolute;
+  top: -50px;
+  animation: fall linear infinite;
+}
+
+.confetti .shape,
+.reel .shape {
+  display: block;
+  fill: var(--tone);
+}
+
+.confetti .red, .reel .red, .crossed.red { --tone: #ff4d55; }
+.confetti .blue, .reel .blue, .crossed.blue { --tone: #4b87ff; }
+.confetti .yellow, .reel .yellow, .crossed.yellow { --tone: #ffc900; }
+.confetti .green, .reel .green, .crossed.green { --tone: #25b862; }
+
+@keyframes cheer {
+  from { transform: scale(0) rotate(-30deg); }
+}
+
+@keyframes bob {
+  to { transform: translateY(-14px) rotate(4deg); }
+}
+
+@keyframes fall {
+  to { transform: translateY(calc(100vh + 100px)) rotate(var(--turn)); }
+}
+
+@keyframes pop {
+  from { transform: scale(0.6); opacity: 0; }
 }
 
 /* Hra: barva tahu přes celý displej */
@@ -399,16 +646,46 @@ input[type='range'] {
   --move: #1b1435;
   height: 100%;
   display: grid;
-  grid-template-rows: 1fr auto auto;
+  grid-template-rows: auto 1fr auto auto;
   gap: 12px;
   padding: calc(var(--top) + 10px) calc(var(--right) + 14px) calc(var(--bottom) + 10px) calc(var(--left) + 14px);
   color: var(--fg);
+  background: #1b1435;
+  position: relative;
+  overflow: hidden;
+}
+
+.game > * {
+  position: relative;
+}
+
+/* Barva tahu se rozlije přes celý displej. */
+.game > .flood {
+  position: absolute;
+  inset: 0;
   background: var(--move);
+  animation: flood 0.5s cubic-bezier(0.3, 0, 0.2, 1) backwards;
+}
+
+@keyframes flood {
+  from { clip-path: circle(0 at 50% 40%); }
+  to { clip-path: circle(120% at 50% 40%); }
 }
 
 .game.red { --move: #d3141f; }
 .game.blue { --move: #1457e6; }
 .game.green { --move: #007a36; }
+.game.air { --move: #6a2fd0; }
+.game.joker { --move: #1b1435; }
+.game.task { --move: #b3166e; }
+.game.swap { --move: #00656e; }
+.game.vanish { --move: #3a3550; }
+.game.drawing { --move: #1b1435; }
+
+.joker .shape:nth-child(1) { fill: #ff4d55; }
+.joker .shape:nth-child(2) { fill: #5b93ff; }
+.joker .shape:nth-child(3) { fill: #ffc900; }
+.joker .shape:nth-child(4) { fill: #2fc46f; }
 .game.yellow {
   --fg: #1b1435;
   --veil: rgb(27 20 53 / 0.14);
@@ -450,6 +727,86 @@ input[type='range'] {
 .color {
   font-size: min(16cqh, 17cqw);
   text-transform: uppercase;
+}
+
+.task-text {
+  font-size: min(15cqh, 14cqw);
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.task-text.long {
+  font-size: min(11cqh, 11cqw);
+}
+
+.note {
+  font-size: min(7cqh, 6.5cqw);
+  line-height: 1.2;
+}
+
+/* Válec: proužek devíti tvarů dojede na první z nich, což je vylosovaná barva. */
+.reel {
+  --size: min(52cqh, 70cqw);
+  height: var(--size);
+  overflow: hidden;
+}
+
+.reel > div {
+  animation: reel 1.05s cubic-bezier(0.12, 0.7, 0.25, 1) backwards;
+}
+
+.reel span {
+  height: var(--size);
+  display: grid;
+  place-items: center;
+}
+
+.reel .shape {
+  height: 78%;
+}
+
+@keyframes reel {
+  from { transform: translateY(calc(var(--size) * -8)); }
+}
+
+.limb,
+.color,
+.task-text,
+.note,
+.all-shapes,
+.crossed {
+  animation: pop 0.35s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+}
+
+.color,
+.note,
+.all-shapes {
+  animation-delay: 0.1s;
+}
+
+.all-shapes {
+  display: flex;
+  gap: 0.4em;
+  font-size: min(14cqh, 15cqw);
+}
+
+.crossed {
+  position: relative;
+  font-size: min(34cqh, 40cqw);
+}
+
+.crossed .shape {
+  fill: var(--tone);
+}
+
+.crossed::after {
+  content: '';
+  position: absolute;
+  inset: 44% -12%;
+  rotate: -45deg;
+  border-radius: 1em;
+  background: var(--fg);
+  outline: 0.05em solid var(--move);
 }
 
 .color span {
@@ -508,25 +865,22 @@ input[type='range'] {
 
 .controls {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 10px;
 }
 
 .controls button {
-  min-height: 62px;
-  padding: 0 6px;
-  font-size: 20px;
+  min-height: 66px;
+  padding: 0 4px;
+  font-size: 18px;
   font-weight: 800;
   border-radius: 20px;
   background: var(--veil);
 }
 
-.controls .wide {
-  grid-column: 1 / -1;
-}
-
 /* Obrácené barvy a velká plocha, ať se dá trefit z podložky. */
 .controls .fell {
+  grid-column: 1 / -1;
   min-height: 124px;
   font-size: 38px;
   font-weight: 900;
@@ -545,16 +899,44 @@ input[type='range'] {
 @media (orientation: landscape) and (max-height: 520px) {
   .game {
     grid-template-columns: 1fr 240px;
-    grid-template-rows: auto 1fr;
+    grid-template-rows: auto auto 1fr;
     column-gap: 20px;
   }
 
   .turn {
     grid-row: 1 / -1;
+    grid-column: 1;
+  }
+
+  .game .top {
+    grid-column: 2;
+    flex-direction: row-reverse;
+  }
+
+  .badge {
+    font-size: 13px;
+    text-align: left;
+  }
+
+  .crossed {
+    display: none;
+  }
+
+  .all-shapes {
+    font-size: 14cqh;
+  }
+
+  .game .status {
+    height: 52px;
   }
 
   .controls {
+    grid-template-columns: 1fr 1fr;
     align-content: end;
+  }
+
+  .controls button:first-child {
+    grid-column: 1 / -1;
   }
 
   .controls button {
@@ -598,7 +980,13 @@ input[type='range'] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bar i {
-    transition: none;
+  *,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .confetti {
+    display: none;
   }
 }

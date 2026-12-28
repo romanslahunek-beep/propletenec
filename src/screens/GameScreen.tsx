@@ -1,21 +1,25 @@
 import { unlock } from '../audio/voice'
-import { activePlayers } from '../game/engine'
+import { activePlayers, COLORS, type Turn } from '../game/engine'
 import type { GameRunner, RunnerState } from '../game/runner'
-import { COLOR_TEXT, LIMB_TEXT } from '../labels'
+import { COLOR_NAME } from '../labels'
 import type { Player } from '../storage'
 import { keepAwake } from '../wakeLock'
+import { BackButton } from './BackButton'
 import { Shape } from './Shape'
+import { PlayerName, TurnFace } from './TurnFace'
 
 interface Props {
   state: RunnerState
   players: Player[]
   runner: GameRunner
-  pauseMs: number
+  customTasks: string[]
+  leaving: boolean
+  onBack(): void
   onQuit(): void
 }
 
-export function GameScreen({ state, players, runner, pauseMs, onQuit }: Props) {
-  const { game, phase, remainingMs, soundOk } = state
+export function GameScreen({ state, players, runner, customTasks, leaving, onBack, onQuit }: Props) {
+  const { game, phase, remainingMs, countdownMs, soundOk } = state
   const current = game.current
   const player = players.find((p) => p.id === current?.playerId)
 
@@ -26,10 +30,27 @@ export function GameScreen({ state, players, runner, pauseMs, onQuit }: Props) {
     action()
   }
 
+  if (leaving) {
+    return (
+      <div className="page results">
+        <BackButton onClick={onBack} />
+        <main className="scroll">
+          <h1>Ukončit hru?</h1>
+          <p>Hra je pozastavená.</p>
+        </main>
+        <footer className="dock">
+          <button className="primary" onClick={tap(() => { onBack(); runner.resume() })}>Hrát dál</button>
+          <button className="secondary" onClick={onQuit}>Ukončit hru</button>
+        </footer>
+      </div>
+    )
+  }
+
   if (phase === 'choosing') {
     return (
-      <div className="page overlay">
+      <div className="page">
         <main className="scroll">
+          <BackButton onClick={tap(onBack)} />
           <h1>Kdo spadl?</h1>
           <div className="fallen">
             {activePlayers(game).map((id) => {
@@ -50,23 +71,28 @@ export function GameScreen({ state, players, runner, pauseMs, onQuit }: Props) {
   }
 
   const paused = phase === 'paused'
+  const drawing = phase === 'drawing'
+  const turn = current?.turn
+  const look = !turn ? 'none' : drawing ? 'drawing' : turn.kind === 'move' ? turn.color : turn.kind
   return (
-    <div className={`game ${current?.move.color ?? 'none'}`}>
+    <div className={`game ${look}`}>
+      {/* Nový klíč spustí rozlití barvy při každém tahu znovu. */}
+      <div className="flood" key={`${game.turns}-${look}`} />
+      <div className="top">
+        <BackButton onClick={onBack} />
+        {game.vanished && turn?.kind !== 'vanish' && (
+          <p className="badge">Bez {COLOR_NAME[game.vanished.color][1]}, zbývá tahů: {game.vanished.turnsLeft}</p>
+        )}
+      </div>
+
       <div className="turn">
-        {current && player ? (
-          <>
-            <p className="who" style={{ '--chars': Math.max(6, player.name.length) } as React.CSSProperties}>
-              {player.avatar} {player.name}
-            </p>
-            <p className="limb">
-              <span>{LIMB_TEXT[current.move.limb][0]}</span> <span>{LIMB_TEXT[current.move.limb][1]}</span>
-            </p>
-            <p className="color">
-              <span>na <Shape color={current.move.color} /></span> <span>{COLOR_TEXT[current.move.color]}</span>
-            </p>
-          </>
-        ) : (
+        {player && <PlayerName player={player} />}
+        {!turn ? (
           <p className="limb">Hra začíná</p>
+        ) : drawing ? (
+          <Reel turn={turn} />
+        ) : (
+          <TurnFace turn={turn} players={players} customTasks={customTasks} />
         )}
       </div>
 
@@ -78,18 +104,18 @@ export function GameScreen({ state, players, runner, pauseMs, onQuit }: Props) {
         ) : phase === 'countdown' ? (
           <>
             <p>{Math.ceil(remainingMs / 1000)}</p>
-            <div className="bar"><i style={{ transform: `scaleX(${remainingMs / pauseMs})` }} /></div>
+            <div className="bar"><i style={{ transform: `scaleX(${remainingMs / countdownMs})` }} /></div>
           </>
         ) : (
-          <p>Poslouchejte</p>
+          <p>{drawing ? 'Losuje se' : 'Poslouchejte'}</p>
         )}
       </div>
 
       <div className="controls">
         {paused ? (
-          <button className="wide" onClick={tap(() => runner.resume())}>Pokračovat</button>
+          <button onClick={tap(() => runner.resume())}>Pokračovat</button>
         ) : (
-          <button className="wide" onClick={() => runner.pause()}>Pauza</button>
+          <button onClick={() => runner.pause()}>Pauza</button>
         )}
         <button onClick={tap(() => runner.next())}>Další tah</button>
         {/* V pauze by Zopakovat dělalo totéž co Pokračovat. */}
@@ -98,7 +124,22 @@ export function GameScreen({ state, players, runner, pauseMs, onQuit }: Props) {
         ) : (
           <button onClick={tap(() => runner.repeat())}>Zopakovat</button>
         )}
-        <button className="wide fell" disabled={!current} onClick={tap(() => runner.chooseFallen())}>Hráč spadl</button>
+        <button className="fell" disabled={!current} onClick={tap(() => runner.chooseFallen())}>Hráč spadl</button>
+      </div>
+    </div>
+  )
+}
+
+/** Losování: tvary projedou jako na válci automatu a zastaví na vylosované barvě. */
+function Reel({ turn }: { turn: Turn }) {
+  const target = 'color' in turn ? COLORS.indexOf(turn.color) : 0
+  return (
+    <div className="reel">
+      <div>
+        {Array.from({ length: 9 }, (_, i) => {
+          const color = COLORS[(target + i) % COLORS.length]!
+          return <span key={i} className={color}><Shape color={color} /></span>
+        })}
       </div>
     </div>
   )

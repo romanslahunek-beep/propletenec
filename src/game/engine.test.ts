@@ -1,47 +1,45 @@
 import { describe, expect, it } from 'vitest'
-import { activePlayers, createGame, drawMove, nextTurn, playerFell, type Game } from './engine'
+import {
+  activePlayers, createGame, nextTurn, pickFresh, playerFell, SPECIALS, VANISH_TURNS,
+  type Game, type Rules, type Special, type Turn,
+} from './engine'
 
 const play = (game: Game, turns: number) => {
   const seen: string[] = []
   for (let i = 0; i < turns; i++) {
     game = nextTurn(game)
-    seen.push(game.current!.playerId)
+    seen.push(game.current!.playerId!)
   }
   return { game, seen }
 }
 
-describe('losování', () => {
-  it('umí všech 16 tahů', () => {
-    const all = new Set(
-      Array.from({ length: 16 }, (_, i) => {
-        const m = drawMove(undefined, () => i / 16)
-        return `${m.limb}-${m.color}`
-      }),
-    )
-    expect(all.size).toBe(16)
+/** Dlouhá hra, ve které je speciální tah, kdykoli to jde. */
+const history = (specials: Special[], players = ['a', 'b', 'c'], rules: Partial<Rules> = {}, length = 1500) => {
+  const all: Game[] = []
+  let game = createGame(players, { specials, chance: 0.5, taskCount: 5, ...rules })
+  for (let i = 0; i < length; i++) all.push((game = nextTurn(game)))
+  return all
+}
+const kinds = (games: Game[]) => new Set(games.map((g) => g.current!.turn.kind))
+const turnsOf = <K extends Turn['kind']>(games: Game[], kind: K) =>
+  games.map((g) => g.current!.turn).filter((t) => t.kind === kind) as Extract<Turn, { kind: K }>[]
+
+describe('základní losování', () => {
+  it('umí právě 16 tahů a nic speciálního', () => {
+    const games = history([])
+    expect(kinds(games)).toEqual(new Set(['move']))
+    expect(new Set(games.map((g) => JSON.stringify(g.current!.turn))).size).toBe(16)
   })
 
-  it('nikdy nezopakuje předchozí tah a ostatních 15 nechá', () => {
-    const previous = { limb: 'rh', color: 'blue' } as const
-    const all = new Set(
-      Array.from({ length: 15 }, (_, i) => {
-        const m = drawMove(previous, () => (i + 0.5) / 15)
-        return `${m.limb}-${m.color}`
-      }),
-    )
-    expect(all.size).toBe(15)
-    expect(all.has('rh-blue')).toBe(false)
-  })
-
-  it('stejný hráč nedostane dvakrát po sobě totéž ani v dlouhé hře', () => {
-    let game = createGame(['a', 'b', 'c'])
-    const last: Record<string, string> = {}
-    for (let i = 0; i < 3000; i++) {
-      game = nextTurn(game)
-      const { playerId, move } = game.current!
-      const key = `${move.limb}-${move.color}`
-      expect(key).not.toBe(last[playerId])
-      last[playerId] = key
+  it.each([[[] as Special[]], [[...SPECIALS]]])('stejný hráč nedostane dvakrát po sobě totéž (%s)', (specials) => {
+    for (const players of [['a'], ['a', 'b'], ['a', 'b', 'c']]) {
+      const last: Record<string, string> = {}
+      for (const { current } of history(specials, players)) {
+        if (!current!.playerId) continue
+        const key = JSON.stringify(current!.turn)
+        expect(key).not.toBe(last[current!.playerId])
+        last[current!.playerId] = key
+      }
     }
   })
 })
@@ -86,4 +84,65 @@ describe('střídání a pády', () => {
     expect(() => createGame([])).toThrow()
     expect(() => createGame(['1', '2', '3', '4', '5', '6', '7'])).toThrow()
   })
+})
+
+describe('speciální tahy', () => {
+  it.each(SPECIALS)('%s: losuje se jen zapnutý druh', (special) => {
+    expect(kinds(history([special]))).toEqual(new Set(['move', special]))
+  })
+
+  it('první kolo je vždy obyčejné', () => {
+    for (let i = 0; i < 50; i++) {
+      const first = history([...SPECIALS], ['a', 'b', 'c'], { chance: 1 }, 3)
+      expect(kinds(first)).toEqual(new Set(['move']))
+    }
+  })
+
+  it('četnost odpovídá nastavení', () => {
+    const games = history(['air'], ['a', 'b'], { chance: 0.2 })
+    expect(turnsOf(games, 'air').length / games.length).toBeCloseTo(0.2, 1)
+  })
+
+  it('mizející barva chybí přesně tři tahy a nikomu nevezme tah', () => {
+    const games = history(['vanish'])
+    const order = games.filter((g) => g.current!.playerId).map((g) => g.current!.playerId)
+    order.forEach((id, i) => expect(id).toBe(['a', 'b', 'c'][i % 3]))
+    let checked = 0
+    games.forEach((g, i) => {
+      const { turn } = g.current!
+      if (turn.kind !== 'vanish' || i + VANISH_TURNS + 1 >= games.length) return
+      checked++
+      const during = games.slice(i + 1, i + 1 + VANISH_TURNS)
+      expect(during.map((x) => x.vanished?.turnsLeft)).toEqual([3, 2, 1])
+      for (const x of during) expect(x.current!.turn).not.toMatchObject({ color: turn.color })
+      const after = games[i + 1 + VANISH_TURNS]!
+      if (after.current!.turn.kind !== 'vanish') expect(after.vanished).toBeNull()
+    })
+    expect(checked).toBeGreaterThan(50)
+  })
+
+  it('výměna míst je jen s jiným hráčem, který je ve hře', () => {
+    const { game } = play(createGame(['a', 'b', 'c'], { specials: ['swap'], chance: 1, taskCount: 0 }), 3)
+    let g = playerFell(game, 'b')
+    for (let i = 0; i < 200; i++) {
+      g = nextTurn(g)
+      const { playerId, turn } = g.current!
+      if (turn.kind === 'swap') expect([playerId, turn.partnerId].sort()).toEqual(['a', 'c'])
+    }
+  })
+
+  it('výměna míst v sólo hře nikdy nepadne', () => {
+    expect(kinds(history(['swap'], ['a']))).toEqual(new Set(['move']))
+  })
+
+  it('úkoly se opakují, až když se vystřídají všechny', () => {
+    const tasks = turnsOf(history(['task']), 'task').map((t) => t.task)
+    expect(new Set(tasks.slice(0, 5)).size).toBe(5)
+    tasks.forEach((t, i) => expect(t).not.toBe(tasks[i + 1]))
+  })
+})
+
+it('pickFresh zvládne i jedinou položku', () => {
+  const first = pickFresh(1, [], Math.random)
+  expect(pickFresh(1, first.used, Math.random).value).toBe(0)
 })

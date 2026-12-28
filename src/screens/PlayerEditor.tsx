@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { nameSlug } from '../audio/names'
 import { AVATARS, NAME_LENGTH, PLAYER_COLORS, type Player } from '../storage'
+import { BackButton } from './BackButton'
 
 interface Props {
   player: Player
@@ -16,7 +18,7 @@ export function PlayerEditor({ player, onSave, onDelete, onBack }: Props) {
   return (
     <div className="page">
       <main className="scroll">
-        <button className="link back" onClick={onBack}>Zpět bez uložení</button>
+        <BackButton onClick={onBack} />
         <div className="big-avatar" style={{ background: draft.color }}>{draft.avatar}</div>
         <section>
           <h2>Jméno</h2>
@@ -28,6 +30,9 @@ export function PlayerEditor({ player, onSave, onDelete, onBack }: Props) {
             autoCorrect="off"
             onChange={(e) => setDraft({ ...draft, name: e.target.value })}
           />
+          {name && !nameSlug(name) && (
+            <p className="hint">Tohle jméno hlas neumí. Ve hře místo něj řekne pořadí, třeba „První hráč“.</p>
+          )}
         </section>
         <section>
           <h2>Barva</h2>
