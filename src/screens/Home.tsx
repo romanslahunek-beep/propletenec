@@ -102,7 +102,7 @@ export function Home({ data, saved, clipsReady, onRetrySounds, onChange, onEdit,
           </form>
           {unknown.length > 0 && (
             <p className="hint">
-              Hlas neumí: {unknown.join(', ')}. Ve hře místo toho řekne pořadí, třeba „První hráč“.
+              Přečte hlas iPhonu, protože nejsou nahraná: {unknown.join(', ')}.
             </p>
           )}
           {full && <p className="hint">Hrát může nejvýš {MAX_PLAYERS} hráčů.</p>}

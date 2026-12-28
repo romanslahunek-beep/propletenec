@@ -131,7 +131,7 @@ export async function playClip(id: string): Promise<boolean> {
   return playElement(clip)
 }
 
-/** Hlas telefonu, jen pro vlastní úkoly. Vrací false, když do 1,5 s nezačne mluvit. */
+/** Hlas telefonu, jen pro vlastní úkoly a jména bez nahrávky. Vrací false, když do 1,5 s nezačne mluvit. */
 function speak(text: string): Promise<boolean> {
   // Po dvou selháních už na něj hra nečeká, další ťuknutí dá hlasu novou šanci.
   if (!('speechSynthesis' in window) || speechFailures >= 2) return Promise.resolve(false)
@@ -200,10 +200,14 @@ export function createAnnouncer(players: Player[], options: Pick<SavedData, 'qui
   const index = (id: string) => players.findIndex((p) => p.id === id)
   const clip = (id: string) => () => playClip(id)
 
-  /** Jméno, které v nahrávkách není, nahradí pořadí: „První hráč“. */
-  const name = (id: string) => () => {
-    const clipId = `names/${nameSlug(players[index(id)]!.name)}`
-    return playClip(clips.has(clipId) ? clipId : `player-${index(id) + 1}`)
+  /** Jméno bez nahrávky přečte hlas telefonu, a když mlčí, zazní pořadí: „První hráč“. */
+  const name = (id: string) => async () => {
+    const player = players[index(id)]!
+    const clipId = `names/${nameSlug(player.name)}`
+    if (clips.has(clipId)) return playClip(clipId)
+    const run = generation
+    if (await speak(player.name)) return true
+    return run !== generation || playClip(`player-${index(id) + 1}`)
   }
 
   /** Hláška je jen na ozdobu: když nezazní, tah se tím nekazí. */

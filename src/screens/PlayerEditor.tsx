@@ -31,7 +31,7 @@ export function PlayerEditor({ player, onSave, onDelete, onBack }: Props) {
             onChange={(e) => setDraft({ ...draft, name: e.target.value })}
           />
           {name && !nameSlug(name) && (
-            <p className="hint">Tohle jméno hlas neumí. Ve hře místo něj řekne pořadí, třeba „První hráč“.</p>
+            <p className="hint">Tohle jméno není nahrané, ve hře ho přečte hlas iPhonu.</p>
           )}
         </section>
         <section>

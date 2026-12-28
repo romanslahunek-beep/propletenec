@@ -8,7 +8,12 @@ import { VOICES } from './voices'
 it('najde jméno bez ohledu na háčky, velikost a mezery', () => {
   expect(nameSlug('Jiří')).toBe('jiri')
   expect(nameSlug(' jiri ')).toBe('jiri')
+  expect(nameSlug('Tobík 🦖')).toBe('tobik')
+  expect(nameSlug('🦖Kája')).toBe('kaja')
+  expect(nameSlug('Edgar Novák')).toBe('edgar')
+  expect(nameSlug('EDGAR2')).toBe('edgar')
   expect(nameSlug('Xaverius')).toBeNull()
+  expect(nameSlug('Evangelina')).toBeNull()
   expect(nameSlug('')).toBeNull()
 })
 
