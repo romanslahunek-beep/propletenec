@@ -1,10 +1,10 @@
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#f4f1fb, #1b1435);
+  --bg: light-dark(#fff6df, #1b1435);
   --card: light-dark(#ffffff, #2a2150);
   --ink: light-dark(#1b1435, #f6f3ff);
-  --soft: light-dark(#5d5578, #b9b0da);
-  --accent: light-dark(#5a2fd6, #ffc900);
+  --soft: light-dark(#5b5470, #b9b0da);
+  --accent: light-dark(#d3141f, #ffc900);
   --on-accent: light-dark(#ffffff, #1b1435);
   --danger: light-dark(#c01622, #ff8b8f);
   --top: env(safe-area-inset-top);
@@ -1091,6 +1091,57 @@ input[type='range'] {
   height: 1px;
   opacity: 0.01;
   pointer-events: none;
+}
+
+/* Denní režim jako komiks: silné obrysy, žlutá hlavička a tlačítka, která se dají zamáčknout. */
+@media (prefers-color-scheme: light) {
+  /* iPhone kreslí hodiny a baterii bíle, na světlém by nebyly vidět. */
+  .page::before {
+    content: '';
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 1;
+    height: var(--top);
+    background: var(--ink);
+  }
+
+  .brand {
+    color: var(--ink);
+    background: #ffc900;
+    border-bottom: 3px solid var(--ink);
+  }
+
+  .ribbons g:nth-child(3) path:nth-child(2) {
+    stroke: #ffffff;
+  }
+
+  .page :is(.primary, .secondary, .back, .card, .switch, .intro, .notice, .players li, .tasks li, .ranking li, .steps li,
+    .voices button, .options button, .add button, .ask button, .fallen button, input:not([type='range'])) {
+    border: 3px solid var(--ink);
+    box-shadow: 0 4px 0 var(--ink);
+  }
+
+  .page :is(.avatar, .big-avatar, .qr, .scanner) {
+    border: 3px solid var(--ink);
+  }
+
+  .page :is(.players, .switches, .tasks, .ranking, .steps, .voices, .options, .fallen, .dock) {
+    gap: 14px;
+  }
+
+  .page :is(.primary, .secondary, .back, .card, .switch, .voices button, .options button, .add button, .ask button, .fallen button):active:not(:disabled) {
+    transform: translateY(4px);
+    box-shadow: none;
+  }
+
+  .page :is(.players, .tasks, .voices) {
+    margin-bottom: 16px;
+  }
+
+  .options [aria-pressed='true'] {
+    outline-color: var(--accent);
+    outline-offset: 1px;
+  }
 }
 
 @media (orientation: landscape) and (max-height: 520px) {
