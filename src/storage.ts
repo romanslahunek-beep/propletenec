@@ -125,6 +125,25 @@ export function save(data: SavedData): boolean {
   }
 }
 
+const QUIPS_KEY = 'propletenec-quips'
+
+/** Už řečené hlášky podle druhu, aby se neopakovaly ani po zavření appky. */
+export function loadHeardQuips(): Record<string, number[]> {
+  try {
+    return JSON.parse(localStorage.getItem(QUIPS_KEY) ?? '{}') ?? {}
+  } catch {
+    return {}
+  }
+}
+
+export function saveHeardQuips(heard: Record<string, number[]>) {
+  try {
+    localStorage.setItem(QUIPS_KEY, JSON.stringify(heard))
+  } catch {
+    // Bez uložení se hláška jen může dřív zopakovat.
+  }
+}
+
 /** Nový hráč dostane barvu a avatar, které ještě nikdo nemá. */
 export function newPlayer(name: string, players: Player[]): Player {
   const free = (options: string[], used: string[]) =>

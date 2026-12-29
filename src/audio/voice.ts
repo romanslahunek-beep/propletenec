@@ -4,7 +4,7 @@
  */
 import { pickFresh, type Turn } from '../game/engine'
 import type { Announcer } from '../game/runner'
-import type { Player, SavedData } from '../storage'
+import { loadHeardQuips, saveHeardQuips, type Player, type SavedData } from '../storage'
 import { TASKS, type Lang } from '../texts'
 import { audioUrl, CLIPS, extraClips } from './clips'
 import { nameSlug } from './names'
@@ -200,8 +200,10 @@ async function sequence(...steps: (() => Promise<boolean>)[]): Promise<boolean> 
   return ok
 }
 
-const QUIP_CHANCE = 0.35
-const usedQuips: Record<keyof typeof quips, number[]> = { turn: [], fall: [], win: [] }
+/** Po hlášce je aspoň pár tahů klid, vychází zhruba jedna na osm tahů. */
+const QUIP_GAP = 4
+const QUIP_CHANCE = { turn: 0.25, fall: 0.5, win: 0.5 }
+let quietTurns = 0
 
 interface Ending {
   special(): 'tournament' | 'record' | null
@@ -225,10 +227,14 @@ export function createAnnouncer(players: Player[], options: Pick<SavedData, 'qui
   }
 
   /** Hláška je jen na ozdobu: když nezazní, tah se tím nekazí. */
-  const quip = (kind: keyof typeof quips, chance = 1) => async () => {
-    if (!options.quips || Math.random() >= chance) return true
-    const { value, used } = pickFresh(quips[kind].length, usedQuips[kind], Math.random)
-    usedQuips[kind] = used
+  const quip = (kind: keyof typeof quips) => async () => {
+    if (!options.quips) return true
+    if (kind === 'turn' && quietTurns++ < QUIP_GAP) return true
+    if (Math.random() >= QUIP_CHANCE[kind]) return true
+    if (kind === 'turn') quietTurns = 0
+    const heard = loadHeardQuips()
+    const { value, used } = pickFresh(quips[kind].length, heard[kind] ?? [], Math.random)
+    saveHeardQuips({ ...heard, [kind]: used })
     await playClip(`quips/${kind}-${value}`)
     return true
   }
@@ -244,10 +250,10 @@ export function createAnnouncer(players: Player[], options: Pick<SavedData, 'qui
   const instruction = (turn: Turn): (() => Promise<boolean>)[] => {
     switch (turn.kind) {
       case 'move':
-        return [clip(`${turn.limb}-${turn.color}`), quip('turn', QUIP_CHANCE)]
+        return [clip(`${turn.limb}-${turn.color}`), quip('turn')]
       case 'air':
       case 'joker':
-        return [clip(`${turn.limb}-${turn.kind}`), quip('turn', QUIP_CHANCE)]
+        return [clip(`${turn.limb}-${turn.kind}`), quip('turn')]
       case 'vanish':
         return [clip(`vanish-${turn.color}`)]
       case 'swap':
